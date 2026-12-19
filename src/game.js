@@ -1,10 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { gears, ROUND_SECONDS, STEP } from './config.js';
+import { AUTO, gears, RIVAL_LAUNCH, ROUND_SECONDS, STEP } from './config.js';
 import { bounceOffWall, matchResult, ringWall, roundResult } from './rules.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const wrapAngle = value => Math.atan2(Math.sin(value), Math.cos(value));
-const blankInput = { steer: 0, drive: 0, boost: false };
+const blankInput = { steer: 0, boost: false };
 let ready;
 
 export function initPhysics() {
@@ -12,7 +12,7 @@ export function initPhysics() {
   return ready;
 }
 
-function createCar(world, id, x, z, yaw) {
+function createCar(world, id, x, z, yaw, launch = 0) {
   const spec = gears[id];
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
@@ -30,7 +30,7 @@ function createCar(world, id, x, z, yaw) {
       .setRestitution(0.48),
     body,
   );
-  const car = { id, spec, body, collider, yaw, hp: 100, energy: 100, recharge: 0,
+  const car = { id, spec, body, collider, yaw: yaw + launch, baseYaw: yaw, launch, hp: 100, energy: 100, recharge: 0,
     boostTime: 0, lastBoost: false, speed: 0, out: false, hit: 0, fall: 0 };
   rotate(car);
   return car;
@@ -40,12 +40,13 @@ function rotate(car) {
   car.body.setRotation({ x: 0, y: Math.sin(car.yaw / 2), z: 0, w: Math.cos(car.yaw / 2) }, true);
 }
 
-function driveCar(car, { steer, drive, boost }, onEvent) {
+function driveCar(car, { steer, boost }, target, onEvent) {
   const { body, spec } = car;
   const velocity = body.linvel();
-  const currentSpeed = Math.hypot(velocity.x, velocity.z);
-  const steeringStrength = 0.32 + 0.68 * Math.min(currentSpeed / 3.8, 1);
-  car.yaw = wrapAngle(car.yaw + steer * spec.steering * steeringStrength * STEP);
+  const here = body.translation();
+  const toTarget = wrapAngle(Math.atan2(target.x - here.x, target.z - here.z) - car.yaw);
+  const homing = clamp(toTarget, -AUTO.homing * STEP, AUTO.homing * STEP);
+  car.yaw = wrapAngle(car.yaw + steer * spec.steering * AUTO.nudge * STEP + homing);
   rotate(car);
 
   const x = Math.sin(car.yaw);
@@ -66,9 +67,9 @@ function driveCar(car, { steer, drive, boost }, onEvent) {
   car.lastBoost = boost;
   if (!car.recharge) car.energy = Math.min(100, car.energy + 28 * STEP);
 
-  forward += drive * spec.acceleration * STEP;
+  forward += spec.acceleration * STEP;
   const topSpeed = spec.speed + spec.boost * (car.boostTime / 0.42);
-  forward = clamp(forward, -4.5, topSpeed) * Math.exp(-(drive ? 0.17 : 2.05) * STEP);
+  forward = clamp(forward, -4.5, topSpeed) * Math.exp(-0.17 * STEP);
   side *= Math.exp(-3.1 * STEP);
   car.speed = forward;
   const nextVelocity = { x: forward * x + side * z, y: 0, z: forward * z - side * x };
@@ -85,7 +86,7 @@ function containCar(car, onEvent) {
   if (outward > 0) {
     const next = bounceOffWall(velocity, wall);
     car.body.setLinvel({ x: next.x, y: 0, z: next.z }, true);
-    if (car.speed > 0 && Math.hypot(next.x, next.z) > 0.5) {
+    if (Math.hypot(next.x, next.z) > 0.5) {
       car.yaw = Math.atan2(next.x, next.z);
       rotate(car);
     }
@@ -104,17 +105,11 @@ function containCar(car, onEvent) {
 function rivalInput(ai, player, time) {
   const a = ai.body.translation();
   const p = player.body.translation();
-  const dx = p.x - a.x + Math.sin(time * 1.4) * 0.65;
+  const dx = p.x - a.x;
   const dz = p.z - a.z;
-  const angle = wrapAngle(Math.atan2(dx, dz) - ai.yaw);
-  const distance = Math.hypot(dx, dz);
-  const facing = Math.abs(angle);
-  const drive = facing > 1.35 ? 0.24 : facing > 0.55 ? 0.63 : 1;
-  return {
-    steer: clamp(angle * 1.6, -1, 1),
-    drive,
-    boost: facing < 0.27 && distance > 3.6 && distance < 6.3 && Math.sin(time * 2.4) > 0.15,
-  };
+  const facing = Math.abs(wrapAngle(Math.atan2(dx, dz) - ai.yaw));
+  const gap = Math.hypot(dx, dz) - ai.spec.front - player.spec.front;
+  return { steer: 0, boost: facing < 0.3 && gap > 0 && gap < 3.5 && Math.sin(time * 2.4) > 0.15 };
 }
 
 export class Duel {
@@ -135,7 +130,8 @@ export class Duel {
     }
     const direction = this.rounds.length % 2 === 0 ? 1 : -1;
     this.player = createCar(this.world, this.ids[0], -4.9 * direction, 0, direction * Math.PI / 2);
-    this.rival = createCar(this.world, this.ids[1], 4.9 * direction, 0, -direction * Math.PI / 2);
+    this.rival = createCar(this.world, this.ids[1], 4.9 * direction, 0, -direction * Math.PI / 2,
+      RIVAL_LAUNCH[this.rounds.length]);
     this.remaining = ROUND_SECONDS;
     this.countdown = 3;
     this.phase = 'countdown';
@@ -152,13 +148,30 @@ export class Duel {
     }
   }
 
+  // Gear dilepas: laju awal mengikuti sudut luncur masing-masing.
+  launch() {
+    for (const car of [this.player, this.rival]) {
+      const speed = car.spec.speed * 0.8;
+      car.body.setLinvel({ x: Math.sin(car.yaw) * speed, y: 0, z: Math.cos(car.yaw) * speed }, true);
+    }
+    this.phase = 'live';
+    this.onEvent('go');
+  }
+
+  aim(steer) {
+    const car = this.player;
+    car.launch = clamp(car.launch + steer * AUTO.launchRate * STEP, -AUTO.launchArc, AUTO.launchArc);
+    car.yaw = car.baseYaw + car.launch;
+    rotate(car);
+  }
+
   step(input) {
     if (this.phase === 'countdown') {
+      this.aim(input.steer);
       const previous = Math.ceil(this.countdown - 0.00001);
       this.countdown -= STEP;
       if (this.countdown < 0.0001) {
-        this.phase = 'live';
-        this.onEvent('go');
+        this.launch();
       } else if (Math.ceil(this.countdown - 0.00001) < previous) {
         this.onEvent('count');
       }
@@ -185,8 +198,8 @@ export class Duel {
 
     const p = this.player.body.translation();
     const r = this.rival.body.translation();
-    const a = driveCar(this.player, input, this.onEvent);
-    const b = driveCar(this.rival, rivalInput(this.rival, this.player, this.roundTime), this.onEvent);
+    const a = driveCar(this.player, input, r, this.onEvent);
+    const b = driveCar(this.rival, rivalInput(this.rival, this.player, this.roundTime), p, this.onEvent);
     this.world.step();
     this.handleImpact(p, r, a, b);
 

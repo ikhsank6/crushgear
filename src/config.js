@@ -3,6 +3,11 @@ export const RING = { halfStraight: 4.5, radius: 6.8 };
 export const ROUND_SECONDS = 45;
 export const STEP = 1 / 60;
 
+// Gear melaju sendiri: tarikan ke lawan (rad/dtk), bagian kemudi yang boleh disenggol pemain,
+// dan busur serta kecepatan putar sudut luncur selama hitung mundur.
+export const AUTO = { homing: 0.9, nudge: 0.45, launchArc: 0.61, launchRate: 1 };
+export const RIVAL_LAUNCH = [0.25, -0.3, 0.12];
+
 export const gears = {
   lincah: {
     name: 'Lincah', type: 'Manuver cepat', color: '#58a8ff',

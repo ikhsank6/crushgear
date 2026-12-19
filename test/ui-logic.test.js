@@ -8,9 +8,9 @@ import { createResultSaver } from '../src/results.js';
 const noTouch = { pointer: null, boostPointer: null, x: 0, y: 0 };
 
 test('keyboard and touch map to the same input shape', () => {
-  assert.deepEqual(readInput(new Set(['KeyW', 'KeyA']), noTouch), { drive: 1, steer: 1, boost: false });
+  assert.deepEqual(readInput(new Set(['KeyW', 'KeyA']), noTouch), { steer: 1, boost: false });
   assert.deepEqual(readInput(new Set(), { pointer: 1, boostPointer: 2, x: 0.5, y: -1 }),
-    { drive: 1, steer: -0.5, boost: true });
+    { steer: -0.5, boost: true });
 });
 
 test('the hud snapshot only changes when what is displayed changes', () => {

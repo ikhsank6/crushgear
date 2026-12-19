@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { Sound } from '../src/audio.js';
-import { STEP } from '../src/config.js';
+import { gearIds, STEP } from '../src/config.js';
 import { Duel, initPhysics } from '../src/game.js';
 import { bounceOffWall, matchResult, ringWall, roundResult } from '../src/rules.js';
 
 before(initPhysics);
+
+const idle = { steer: 0, boost: false };
+const run = (duel, frames, input = idle) => { for (let frame = 0; frame < frames; frame++) duel.tick(STEP, input); };
 
 const wallSpec = { halfWidth: 1, rear: 1, front: 2 };
 
@@ -54,9 +57,9 @@ test('a live duel drains boost energy on press and registers Rapier collisions',
   for (let frame = 0; frame < 180; frame++) duel.tick(STEP);
   assert.equal(duel.view.phase, 'live');
   assert.equal(events.filter(event => event === 'count').length, 3);
-  duel.tick(STEP, { drive: 1, steer: 0, boost: true });
+  duel.tick(STEP, { steer: 0, boost: true });
   assert.equal(duel.view.player.energy, 62);
-  for (let frame = 0; frame < 100; frame++) duel.tick(STEP, { drive: 1, steer: 0, boost: true });
+  for (let frame = 0; frame < 100; frame++) duel.tick(STEP, { steer: 0, boost: true });
   assert.ok(events.includes('impact'));
   assert.ok(duel.view.player.hp < 100);
   assert.ok(duel.view.rival.hp < 100);
@@ -71,4 +74,63 @@ test('a live duel can play through every round and produces one finish event', t
   assert.equal(duel.view.phase, 'finished');
   assert.equal(duel.view.score.finished, true);
   assert.equal(events.filter(event => event === 'finish').length, 1);
+});
+
+test('the launch angle stays inside the arc', t => {
+  const duel = new Duel('lincah', 'genta', () => {});
+  t.after(() => duel.free());
+  run(duel, 170, { steer: 1, boost: false });
+  assert.ok(Math.abs(duel.player.yaw - duel.player.baseYaw - 0.61) < 0.001);
+});
+
+test('a gear drives forward without any input', t => {
+  const duel = new Duel('lincah', 'genta', () => {});
+  t.after(() => duel.free());
+  run(duel, 180);
+  const start = duel.view.player.x;
+  run(duel, 30);
+  assert.ok(Math.abs(duel.view.player.x - start) > 2);
+});
+
+test('a nudge changes where the gear goes', t => {
+  const straight = new Duel('lincah', 'genta', () => {});
+  const nudged = new Duel('lincah', 'genta', () => {});
+  t.after(() => { straight.free(); nudged.free(); });
+  run(straight, 180);
+  run(nudged, 180);
+  run(straight, 40);
+  run(nudged, 40, { steer: 1, boost: false });
+  const a = straight.view.player;
+  const b = nudged.view.player;
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.3);
+});
+
+for (const player of gearIds) {
+  for (const rival of gearIds.filter(id => id !== player)) {
+    test(player + ' and ' + rival + ' keep clashing without any input', t => {
+      const events = [];
+      const duel = new Duel(player, rival, kind => events.push(kind));
+      t.after(() => duel.free());
+      run(duel, 660);
+      assert.ok(events.includes('impact'), 'no clash in the first 8 seconds');
+      run(duel, 1200);
+      const clashes = events.filter(kind => kind === 'impact').length;
+      assert.ok(clashes >= 4 || duel.rounds.length > 0, 'gears lock up instead of clashing again');
+    });
+  }
+}
+
+test('gears stay inside the ring for a whole match', t => {
+  const duel = new Duel('genta', 'lincah', () => {});
+  t.after(() => duel.free());
+  for (let frame = 0; frame < 9250; frame++) {
+    duel.tick(STEP, { steer: 1, boost: frame % 120 === 0 });
+    if (duel.view.phase !== 'live') continue;
+    for (const car of [duel.player, duel.rival]) {
+      if (car.out) continue;
+      const position = car.body.translation();
+      assert.ok(Number.isFinite(position.x) && Number.isFinite(position.z));
+      assert.ok((ringWall(position, car.yaw, car.spec)?.depth ?? 0) < 0.5);
+    }
+  }
 });

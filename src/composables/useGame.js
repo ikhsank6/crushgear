@@ -11,7 +11,7 @@ import { createResultSaver } from '../results.js';
 import { clearData, defaults, listMatches, readSettings, saveMatch, saveSettings } from '../storage.js';
 
 export const outcomes = { win: 'Menang', loss: 'Kalah', draw: 'Seri' };
-const heldCodes = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
+const heldCodes = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space']);
 
 export function useGame() {
   const state = reactive({
