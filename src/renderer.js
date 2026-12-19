@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { gears, gearIds } from './config.js';
+import { gearIds } from './config.js';
 
 const playerColor = 0x66edf1;
 const rivalColor = 0xff9e64;
@@ -301,8 +301,4 @@ export class Graphics {
     this.battleCamera.position.x = this.shake > 0.002 ? Math.sin(performance.now() / 20) * this.shake : 0;
     this.renderer.render(this.battle, this.battleCamera);
   }
-}
-
-export function applyGearTheme(element, id) {
-  element.style.setProperty('--gear', gears[id].color);
 }
