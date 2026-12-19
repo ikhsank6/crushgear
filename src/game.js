@@ -184,7 +184,7 @@ export class Duel {
   handleImpact(p, r, a, b) {
     if (this.hitCooldown > 0) return;
     const distance = Math.hypot(r.x - p.x, r.z - p.z);
-    if (distance > 3.9 || distance < 0.001) return;
+    if (distance > this.player.spec.front + this.rival.spec.front + 0.4 || distance < 0.001) return;
     const dx = (r.x - p.x) / distance;
     const dz = (r.z - p.z) / distance;
     const approach = (a.x - b.x) * dx + (a.z - b.z) * dz;

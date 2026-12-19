@@ -7,7 +7,7 @@ import { matchResult, outsideArena, roundResult } from '../src/rules.js';
 before(initPhysics);
 
 test('ring-out requires the entire oriented body to leave the arena', () => {
-  const car = gears.lincah;
+  const car = { halfWidth: 0.98, rear: 1.24, front: 1.72 };
   assert.equal(outsideArena({ x: 0, z: 11.5 }, 0, car), false);
   assert.equal(outsideArena({ x: 0, z: 12.1 }, 0, car), true);
   assert.equal(outsideArena({ x: 0, z: 11.9 }, Math.PI / 2, car), true);

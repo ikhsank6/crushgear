@@ -2,11 +2,14 @@
 
 Run from the repository root with:
     blender -b --python blender/build_assets.py
+Append ``-- lincah arena`` to rebuild only the named assets.
 """
 from math import cos, pi, sin
+import sys
 from pathlib import Path
 
 import bpy
+from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parent.parent
 PALETTE = {
@@ -105,9 +108,15 @@ def export(name):
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.wm.save_as_mainfile(filepath=str(source), compress=True)
-    groups = {}
+    # Rotasi diterapkan dulu: saat digabung, rotasi objek pertama tidak boleh ikut memiringkan seluruh grup.
     for obj in bpy.context.scene.objects:
         if obj.type == "MESH":
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    groups = {}
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH" and not obj.name.startswith("spin_"):
             groups.setdefault(obj.data.materials[0].name, []).append(obj)
     for objects in groups.values():
         bpy.ops.object.select_all(action="DESELECT")
@@ -119,8 +128,173 @@ def export(name):
     bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB")
 
 
+def mesh_object(name, vertices, faces, surface, bevel=0):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return finish(obj, name, surface, bevel)
+
+
+def fin(name, profile, x, thickness, surface, lean=0.0, bevel=0.012, base=None):
+    """Upright blade: ``profile`` is a (y, z) outline, ``lean`` tilts it outwards with height."""
+    count = len(profile)
+    base = min(z for _, z in profile) if base is None else base
+    vertices = [
+        (x + side * thickness / 2 + lean * (z - base), y, z)
+        for side in (-1, 1) for y, z in profile
+    ]
+    faces = [tuple(range(count)), tuple(range(count, count * 2))]
+    faces += [(i, i + count, (i + 1) % count + count, (i + 1) % count) for i in range(count)]
+    return mesh_object(name, vertices, faces, surface, bevel)
+
+
+def spike(name, base, tip, radius, surface, sides=4):
+    """Faceted cone from ``base`` to ``tip``: horns, spears and nose cones."""
+    base, tip = Vector(base), Vector(tip)
+    axis = (tip - base).normalized()
+    u = axis.orthogonal().normalized()
+    v = axis.cross(u)
+    points = [base + (u * cos(i * 2 * pi / sides) + v * sin(i * 2 * pi / sides)) * radius for i in range(sides)]
+    vertices = [tuple(point) for point in points] + [tuple(tip)]
+    faces = [tuple(range(sides))] + [(i, (i + 1) % sides, sides) for i in range(sides)]
+    return mesh_object(name, vertices, faces, surface)
+
+
+def tube(name, position, radius, depth, surface, vertices=16):
+    """Cylinder lying along the vehicle's length."""
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=vertices, radius=radius, depth=depth, location=position, rotation=(pi / 2, 0, 0)
+    )
+    return finish(bpy.context.object, name, surface, 0.012)
+
+
+def join_as(name, parts):
+    """Merge ``parts`` into one object whose origin is the first part's origin."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bpy.ops.object.join()
+    parts[0].name = name
+    return parts[0]
+
+
+def spin_pod(name, position, radius, length, surfaces):
+    """Side roller. ``surfaces`` is (body, collar, tip); the four vanes make the spin visible."""
+    body, collar, tip = surfaces
+    x, y, z = position
+    half = length / 2
+    parts = [tube(name, position, radius * 0.82, length, body)]
+    for offset in (-half + 0.05, half - 0.05):
+        parts.append(tube(name, (x, y + offset, z), radius, 0.09, collar))
+    parts.append(spike(name, (x, y - half, z), (x, y - half - length * 0.42, z), radius * 0.78, tip, sides=8))
+    for index in range(4):
+        angle = index * pi / 2 + pi / 4
+        vane = box(name, (x + cos(angle) * radius, y, z + sin(angle) * radius),
+                   (radius * 0.34, length * 0.72, radius * 0.16), tip, 0.008)
+        vane.rotation_euler.y = -angle
+        parts.append(vane)
+    return join_as("spin_" + name, parts)
+
+
+def hidden_wheels(x, y, radius, rubber, hub):
+    for side in (-1, 1):
+        for front in (-1, 1):
+            cylinder("Tire", (side * x, front * y, radius), radius, 0.2, rubber, axle=True, bevel=0.025)
+            cylinder("Hub", (side * (x + 0.105), front * y, radius), radius * 0.55, 0.04, hub, axle=True, vertices=8)
+
+
+def lincah():
+    """Slim sword gear: long blade, shield cheeks, yellow core and two tall swept wings."""
+    blue = material("Lincah blue armor", "#1b5fd0", 0.45, 0.3)
+    sky = material("Lincah sky trim", "#4fc3ff", 0.35, 0.3)
+    white = material("Lincah white armor", "#e9eef2", 0.2, 0.32)
+    yellow = material("Lincah yellow core", "#f6b81e", 0.3, 0.32)
+    red = material("Lincah red crest", "#d8303f", 0.25, 0.34)
+    steel = material("Lincah blade steel", "#c3d0d9", 0.85, 0.22)
+    gun = material("Lincah gunmetal", "#59646f", 0.75, 0.34)
+    frame = material("Lincah dark frame", "#1c2430", 0.4, 0.45)
+    rubber = material("Lincah rubber", "#141920", 0, 0.75)
+    gem = material("Lincah green gem", "#38d39f", 0.3, 0.12)
+
+    # Rangka terbuka dan roda tersembunyi di bawah armor.
+    plate("Keel", [(-0.34, 1.05), (-0.40, -0.55), (-0.16, -1.05), (0.16, -1.05), (0.40, -0.55), (0.34, 1.05)],
+          0.22, 0.38, frame, 0.03)
+    for y in (-0.72, 0.74):
+        box("Axle", (0, y, 0.2), (1.2, 0.1, 0.09), gun, 0.015)
+    hidden_wheels(0.52, 0.74, 0.2, rubber, gun)
+    for side in (-1, 1):
+        box("Rail", (side * 0.36, 0.32, 0.5), (0.09, 1.3, 0.12), gun, 0.02)
+    for y in (-0.02, 0.32, 0.66):
+        box("Lattice", (0, y, 0.5), (0.72, 0.075, 0.075), gun, 0.014)
+    for side in (-1, 1):
+        brace = box("Cross brace", (0, 0.32, 0.47), (0.055, 0.92, 0.055), steel, 0.01)
+        brace.rotation_euler.z = side * 0.72
+
+    # Pedang di moncong.
+    plate("Blade", [(-0.13, -1.12), (-0.19, -1.32), (-0.115, -1.9), (0.0, -2.25),
+                    (0.115, -1.9), (0.19, -1.32), (0.13, -1.12)], 0.42, 0.49, steel, 0.018)
+    plate("Blade ridge", [(-0.028, -1.15), (0.0, -2.02), (0.028, -1.15)], 0.49, 0.515, gun, 0.004)
+    box("Blade guard", (0, -1.11, 0.45), (0.56, 0.11, 0.14), gun, 0.025)
+
+    # Tudung depan bertingkat dengan inti kuning.
+    plate("Nose hood", [(-0.40, -0.30), (-0.30, -0.78), (0.0, -1.38), (0.30, -0.78), (0.40, -0.30), (0.0, -0.46)],
+          0.66, 0.80, blue, 0.035)
+    plate("Nose stripe", [(-0.09, -0.52), (0.0, -1.24), (0.09, -0.52)], 0.80, 0.822, white, 0.006)
+    plate("Brow", [(-0.46, -0.06), (-0.36, -0.40), (0.0, -0.54), (0.36, -0.40), (0.46, -0.06), (0.0, -0.20)],
+          0.76, 0.90, white, 0.03)
+    cylinder("Core", (0, -0.98, 0.56), 0.17, 0.2, yellow, vertices=8, bevel=0.025)
+    spike("Core gem", (0, -0.98, 0.65), (0, -0.98, 0.79), 0.095, gem, sides=8)
+
+    for side in (-1, 1):
+        # Perisai pipi: tepi putih, isi merah, lambang kuning.
+        plate("Cheek rim", [(side * x, y) for x, y in
+                            ((0.20, -1.22), (0.34, -0.55), (0.66, -0.42), (0.60, -0.90), (0.36, -1.26))],
+              0.44, 0.60, white, 0.028)
+        plate("Cheek crest", [(side * x, y) for x, y in
+                              ((0.27, -1.10), (0.37, -0.65), (0.57, -0.55), (0.52, -0.87), (0.37, -1.11))],
+              0.60, 0.625, red, 0.006)
+        plate("Cheek mark", [(side * 0.41, -0.93), (side * 0.47, -0.66), (side * 0.51, -0.84)], 0.625, 0.64, yellow, 0.003)
+        spike("Cheek horn", (side * 0.52, -0.60, 0.56), (side * 0.80, -1.12, 0.50), 0.09, steel)
+
+        # Sayap tinggi menyapu ke belakang, dengan bidang kuning.
+        lean = side * 0.30
+        fin("Main wing", [(-0.12, 0.52), (0.22, 1.12), (0.46, 1.04), (1.35, 1.42), (1.05, 0.96), (1.28, 0.78),
+                          (0.90, 0.68), (0.98, 0.50), (0.24, 0.46)], side * 0.47, 0.085, blue, lean=lean, base=0.46)
+        for face in (-1, 1):
+            fin("Wing patch", [(0.20, 0.66), (0.36, 0.95), (0.56, 0.87), (0.96, 1.05), (0.80, 0.78), (0.66, 0.60)],
+                side * 0.47 + face * 0.047, 0.012, yellow, lean=lean, bevel=0, base=0.46)
+        fin("Wing edge", [(-0.14, 0.54), (0.22, 1.16), (0.46, 1.08), (1.33, 1.45), (0.46, 1.13), (0.20, 1.22)],
+            side * 0.47, 0.10, sky, lean=lean, bevel=0.006, base=0.46)
+        fin("Tail fin", [(0.55, 0.42), (1.32, 0.86), (1.08, 0.50), (1.20, 0.36)], side * 0.24, 0.06, white,
+            lean=side * 0.12)
+
+        for y in (-0.42, 0.56):
+            box("Pod arm", (side * 0.60, y, 0.38), (0.44, 0.13, 0.10), gun, 0.02)
+        plate("Side shoulder", [(side * 0.38, -0.34), (side * 0.72, -0.12), (side * 0.64, 0.30), (side * 0.40, 0.16)],
+              0.54, 0.66, blue, 0.025)
+
+    for side, label in ((-1, "left"), (1, "right")):
+        spin_pod(label + "_front", (side * 0.88, -0.42, 0.34), 0.15, 0.62, (gun, steel, steel))
+        spin_pod(label + "_rear", (side * 0.86, 0.56, 0.34), 0.15, 0.62, (gun, steel, steel))
+
+
 def vehicle(name):
     reset()
+    if name == "lincah":
+        lincah()
+        export(name)
+        return
     paint, accent, dark = PALETTE[name]
     paint = material("Molded armor", paint, 0.25)
     accent = material("High visibility inserts", accent, 0.15)
@@ -131,7 +305,7 @@ def vehicle(name):
     frame = material("Reinforced frame", "#293740", 0.35)
     glass = material("Smoked canopy", "#172c40", 0.48, 0.18)
     rear = material("Red reflector", "#f45342", 0.12)
-    width, tire, span = {"lincah": (0.83, 0.31, 0.96), "genta": (0.97, 0.38, 0.93), "nadi": (0.86, 0.33, 0.91)}[name]
+    width, tire, span = {"genta": (0.97, 0.38, 0.93), "nadi": (0.86, 0.33, 0.91)}[name]
 
     box("Chassis", (0, 0.05, 0.42), (width * 1.67, 2.36, 0.24), frame, 0.07)
     box("Front axle", (0, -span, tire), (width * 2.25, 0.17, 0.16), steel)
@@ -159,22 +333,7 @@ def vehicle(name):
         for y in (-0.62, 0.91):
             cylinder("Panel screw", (side * (width - 0.19), y, 0.71), 0.05, 0.04, steel, vertices=6, bevel=0.005)
 
-    if name == "lincah":
-        plate("Arrow shell", [(-0.65, 1.18), (-0.81, 0.46), (-0.52, -0.67), (-0.26, -1.15),
-                              (0.26, -1.15), (0.52, -0.67), (0.81, 0.46), (0.65, 1.18)], 0.55, 0.73, paint, 0.065)
-        plate("Raked canopy", [(-0.34, 0.50), (-0.39, 0.05), (-0.19, -0.60), (0.19, -0.60),
-                               (0.39, 0.05), (0.34, 0.50)], 0.71, 0.93, glass, 0.075)
-        plate("Arc bumper", [(-0.99, -1.19), (-0.83, -1.51), (-0.43, -1.73), (0.43, -1.73),
-                              (0.83, -1.51), (0.99, -1.19), (0.72, -1.23), (0.35, -1.45),
-                              (-0.35, -1.45), (-0.72, -1.23)], 0.30, 0.54, steel, 0.05)
-        for side in (-1, 1):
-            plate("Swept shoulder", [(side * 0.48, -0.30), (side * 0.81, 0.64),
-                                      (side * 0.74, 1.26), (side * 0.44, 0.93)], 0.70, 0.91, paint, 0.04)
-            plate("Shoulder stripe", [(side * 0.51, -0.20), (side * 0.58, 0.58),
-                                       (side * 0.65, 0.95), (side * 0.60, 0.48)], 0.91, 0.926, accent, 0.009)
-        box("Spoiler brace", (0, 1.06, 0.81), (0.81, 0.13, 0.24), dark)
-        box("Rear wing", (0, 1.09, 0.98), (1.58, 0.31, 0.10), paint)
-    elif name == "genta":
+    if name == "genta":
         box("Square armor", (0, 0.06, 0.65), (1.78, 2.10, 0.33), paint, 0.14)
         box("Armored hood", (0, -0.54, 0.83), (1.09, 0.82, 0.23), dark, 0.075)
         box("Driver pod", (0, 0.32, 0.89), (0.78, 0.91, 0.32), paint, 0.115)
@@ -244,6 +403,6 @@ def arena():
 
 
 if __name__ == "__main__":
-    for vehicle_name in PALETTE:
-        vehicle(vehicle_name)
-    arena()
+    wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*PALETTE, "arena"]
+    for asset in wanted:
+        arena() if asset == "arena" else vehicle(asset)

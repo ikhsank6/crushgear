@@ -4,9 +4,9 @@ export const STEP = 1 / 60;
 
 export const gears = {
   lincah: {
-    name: 'Lincah', type: 'Manuver cepat', color: '#5dedf2',
+    name: 'Lincah', type: 'Manuver cepat', color: '#58a8ff',
     stats: [5, 5, 2], mass: 0.9, speed: 7.4, steering: 3.4, acceleration: 7.6, boost: 5.2,
-    halfWidth: 0.98, rear: 1.24, front: 1.72,
+    halfWidth: 1.05, rear: 1.35, front: 2.25,
   },
   genta: {
     name: 'Genta', type: 'Benturan berat', color: '#ff9262',

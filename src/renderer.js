@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { gearIds } from './config.js';
+import { gears, gearIds } from './config.js';
 
 const playerColor = 0x66edf1;
 const rivalColor = 0xff9e64;
@@ -83,7 +83,12 @@ function marker(color, rival) {
   tip.rotation.z = Math.PI / 2;
   tip.position.set(0, 0.006, 1.92);
   group.add(tip);
+  group.userData.tip = tip;
   return group;
+}
+
+export function spinNodes(model) {
+  return model.children.flatMap(child => (child.name.startsWith('spin_') ? [child] : spinNodes(child)));
 }
 
 function modelInstance(source) {
@@ -135,6 +140,12 @@ export class Graphics {
     this.particles = [];
     this.quality = '';
     this.shake = 0;
+    this.spinners = [];
+  }
+
+  spin(angle) {
+    if (this.reducedMotion) return;
+    for (const node of this.spinners) node.rotation.z += angle;
   }
 
   async load() {
@@ -209,6 +220,7 @@ export class Graphics {
   select(id) {
     this.showcase.clear();
     this.showcase.add(modelInstance(this.models[id]));
+    this.spinners = spinNodes(this.showcase);
     this.showcase.rotation.y = -0.42;
   }
 
@@ -223,6 +235,10 @@ export class Graphics {
     this.player = modelInstance(this.models[player]);
     this.rival = modelInstance(this.models[rival]);
     this.battle.add(this.player, this.rival);
+    this.spinners = [...spinNodes(this.player), ...spinNodes(this.rival)];
+    // Penunjuk arah diletakkan di depan moncong, supaya tidak tertutup senjata.
+    this.playerMark.userData.tip.position.z = gears[player].front + 0.25;
+    this.rivalMark.userData.tip.position.z = gears[rival].front + 0.25;
     this.mode = 'duel';
     this.clearParticles();
     this.updateSize();
@@ -284,6 +300,7 @@ export class Graphics {
   render(dt, view) {
     if (this.mode === 'garage') {
       if (!this.reducedMotion) this.showcase.rotation.y += dt * 0.24;
+      this.spin(dt * 4);
       this.renderer.render(this.garage, this.garageCamera);
       return;
     }
@@ -296,6 +313,7 @@ export class Graphics {
       mark.scale.setScalar(car.boostTime > 0 && !this.reducedMotion ? 1.06 : 1);
       mark.visible = car.fall === 0;
     }
+    this.spin(dt * 18);
     this.animateParticles(dt);
     this.shake *= Math.exp(-dt * 15);
     this.battleCamera.position.x = this.shake > 0.002 ? Math.sin(performance.now() / 20) * this.shake : 0;
