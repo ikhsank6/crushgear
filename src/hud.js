@@ -5,6 +5,8 @@ export function hudSnapshot(view) {
     playerHp: Math.ceil(view.player.hp),
     rivalHp: Math.ceil(view.rival.hp),
     energy: Math.ceil(view.player.energy),
+    meter: Math.floor(view.player.meter),
+    jurusReady: view.player.meter >= 100,
     seconds: Math.ceil(view.remaining),
     round: view.round,
     playerScore: view.score.player,

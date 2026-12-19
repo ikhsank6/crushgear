@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { hudSnapshot, sameSnapshot } from '../src/hud.js';
 import { readInput } from '../src/input.js';
 import { createLoop } from '../src/loop.js';
+import { flingPose } from '../src/renderer.js';
 import { createResultSaver } from '../src/results.js';
 
 const noTouch = { pointer: null, boostPointer: null, x: 0, y: 0 };
@@ -16,7 +17,7 @@ test('keyboard and touch map to the same input shape', () => {
 });
 
 test('the hud snapshot only changes when what is displayed changes', () => {
-  const view = hp => ({ player: { hp, energy: 61.2 }, rival: { hp: 100 }, remaining: 44.5, round: 1,
+  const view = hp => ({ player: { hp, energy: 61.2, meter: 40 }, rival: { hp: 100 }, remaining: 44.5, round: 1,
     score: { player: 0, rival: 0 }, rounds: [], phase: 'live', countdown: 1 });
   const snapshot = hudSnapshot(view(72.4));
   assert.equal(snapshot.playerHp, 73);
@@ -62,4 +63,26 @@ test('starting the loop twice schedules one frame chain', () => {
   loop.reset();
   queued.shift()(9000);
   assert.equal(seen.at(-1), 0);
+});
+
+test('the hud says when the jurus is ready', () => {
+  const car = meter => ({ hp: 100, energy: 100, meter });
+  const view = meter => ({ player: car(meter), rival: car(0), remaining: 45, round: 1,
+    score: { player: 0, rival: 0 }, rounds: [], phase: 'live', countdown: 1 });
+  assert.equal(hudSnapshot(view(99.2)).jurusReady, false);
+  assert.equal(hudSnapshot(view(100)).jurusReady, true);
+});
+
+test('an ejected gear arcs out over the wall, and stays calm with reduced motion', () => {
+  const car = fall => ({ x: 1, z: 6, yaw: 0, fall, flingX: 0, flingZ: 1 });
+  assert.deepEqual(flingPose(car(0), false), { x: 1, y: 0, z: 6, rx: 0, ry: 0, rz: 0 });
+  const rising = flingPose(car(0.25), false);
+  assert.ok(rising.y > 0.5, 'rises over the wall');
+  assert.ok(rising.z > 7.5, 'leaves along the wall normal');
+  assert.notEqual(rising.ry, 0);
+  assert.ok(flingPose(car(1.2), false).y < 0, 'comes down outside');
+  const calm = flingPose(car(0.25), true);
+  assert.equal(calm.ry, 0);
+  assert.equal(calm.z, 6);
+  assert.ok(calm.y < 0);
 });

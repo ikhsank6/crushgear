@@ -37,7 +37,7 @@ export function useGame() {
 
   const sound = new Sound();
   const keys = new Set();
-  const touch = { pointer: null, boostPointer: null, specialPointer: null, x: 0, y: 0 };
+  const touch = { pointer: null, boostPointer: null, specialPointer: null, x: 0 };
   const saver = createResultSaver(saveMatch, error => console.warn('Penyimpanan hasil belum berhasil.', error));
   const slots = {};
   const controls = {};
@@ -71,10 +71,11 @@ export function useGame() {
 
   function resetInput() {
     keys.clear();
-    const { joystick, boost } = controls;
+    const { joystick, boost, jurus } = controls;
     if (touch.pointer !== null && joystick.hasPointerCapture(touch.pointer)) joystick.releasePointerCapture(touch.pointer);
     if (touch.boostPointer !== null && boost.hasPointerCapture(touch.boostPointer)) boost.releasePointerCapture(touch.boostPointer);
-    Object.assign(touch, { pointer: null, boostPointer: null, specialPointer: null, x: 0, y: 0 });
+    if (touch.specialPointer !== null && jurus.hasPointerCapture(touch.specialPointer)) jurus.releasePointerCapture(touch.specialPointer);
+    Object.assign(touch, { pointer: null, boostPointer: null, specialPointer: null, x: 0 });
     if (controls.stick) controls.stick.style.transform = '';
   }
 
@@ -225,11 +226,8 @@ export function useGame() {
     const rect = controls.joystick.getBoundingClientRect();
     const radius = rect.width * 0.36;
     const rawX = (event.clientX - rect.left - rect.width / 2) / radius;
-    const rawY = (event.clientY - rect.top - rect.height / 2) / radius;
-    const divisor = Math.max(1, Math.hypot(rawX, rawY));
-    touch.x = rawX / divisor;
-    touch.y = rawY / divisor;
-    controls.stick.style.transform = 'translate(' + (touch.x * radius) + 'px,' + (touch.y * radius) + 'px)';
+    touch.x = Math.max(-1, Math.min(1, rawX));
+    controls.stick.style.transform = 'translateX(' + (touch.x * radius) + 'px)';
   }
 
   const pointer = {
@@ -246,7 +244,6 @@ export function useGame() {
       if (event.pointerId !== touch.pointer) return;
       touch.pointer = null;
       touch.x = 0;
-      touch.y = 0;
       controls.stick.style.transform = '';
     },
     boostDown(event) {
@@ -256,6 +253,14 @@ export function useGame() {
     },
     boostLost(event) {
       if (event.pointerId === touch.boostPointer) touch.boostPointer = null;
+    },
+    jurusDown(event) {
+      if (!activeGame() || touch.specialPointer !== null) return;
+      touch.specialPointer = event.pointerId;
+      controls.jurus.setPointerCapture(event.pointerId);
+    },
+    jurusLost(event) {
+      if (event.pointerId === touch.specialPointer) touch.specialPointer = null;
     },
   };
 

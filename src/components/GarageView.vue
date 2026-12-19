@@ -25,7 +25,7 @@ watch(() => state.garageSerial, async () => {
       <div class="intro">
         <p class="eyebrow"><span></span> DUEL ARENA 3D</p>
         <h1 id="game-title">GEAR<br><span>BENTUR</span></h1>
-        <p class="intro-copy">Pilih kendaraanmu. Gunakan momentum untuk menjatuhkan lawan dari arena.</p>
+        <p class="intro-copy">Atur sudut luncur, bantu gearmu, dan lempar lawan keluar ring.</p>
         <button id="play" ref="play" class="primary play" type="button" :disabled="!state.ready" @click="game.startMatch()">Mulai duel <span aria-hidden="true">↗</span></button>
         <p id="load-status" class="status" :class="{ error: state.loadStatus.error }" role="status">{{ state.loadStatus.message }}</p>
       </div>

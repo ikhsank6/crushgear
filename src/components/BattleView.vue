@@ -8,6 +8,7 @@ const slot = ref();
 const joystick = ref();
 const stick = ref();
 const boost = ref();
+const jurus = ref();
 const pauseButton = ref();
 const resume = ref();
 const quit = ref();
@@ -18,7 +19,7 @@ const names = computed(() => (state.pair ?? []).map(id => gears[id].name));
 const time = computed(() => '0:' + String(hud.value?.seconds ?? 45).padStart(2, '0'));
 const banner = computed(() => {
   if (state.result || !hud.value) return null;
-  if (hud.value.phase === 'countdown') return { title: hud.value.countdown, subtitle: 'Bersiap' };
+  if (hud.value.phase === 'countdown') return { title: hud.value.countdown, subtitle: 'Atur sudut luncur' };
   if (hud.value.phase !== 'break') return null;
   return {
     title: { draw: 'Ronde seri', player: 'Ronde menang', rival: 'Ronde kalah' }[hud.value.lastWinner],
@@ -29,7 +30,7 @@ const scale = value => ({ transform: 'scaleX(' + (value ?? 100) / 100 + ')' });
 
 onMounted(() => {
   game.attachSlot('battle', slot.value);
-  game.attachControls({ joystick: joystick.value, stick: stick.value, boost: boost.value });
+  game.attachControls({ joystick: joystick.value, stick: stick.value, boost: boost.value, jurus: jurus.value });
 });
 
 async function focus(element) {
@@ -53,6 +54,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
         <div><span class="identity">KAMU</span><strong id="hud-player-name">{{ names[0] }}</strong><b id="player-hp">{{ hud?.playerHp ?? 100 }}</b></div>
         <div class="meter"><span id="player-bar" :style="scale(hud?.playerHp)"></span></div>
         <div class="energy"><span>Dorongan</span><div class="meter"><span id="energy-bar" :style="scale(hud?.energy)"></span></div></div>
+        <div class="energy jurus-meter" :class="{ ready: hud?.jurusReady }"><span>{{ hud?.jurusReady ? 'Jurus siap' : 'Jurus' }}</span><div class="meter"><span id="jurus-bar" :style="scale(hud?.meter ?? 0)"></span></div></div>
       </section>
       <div class="scoreboard">
         <span id="round-number" class="round-label">RONDE {{ hud?.round ?? 1 }}</span>
@@ -68,13 +70,19 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
     <div id="round-banner" class="round-banner" role="status" :hidden="!banner">
       <strong>{{ banner?.title }}</strong><span>{{ banner?.subtitle }}</span>
     </div>
-    <div class="keyboard-hint" aria-hidden="true"><span><kbd>W A S D</kbd> Kemudi</span><span><kbd>SPASI</kbd> Dorong</span><span><kbd>ESC</kbd> Jeda</span></div>
+    <div class="keyboard-hint" aria-hidden="true"><span><kbd>A D</kbd> Sudut dan senggol</span><span><kbd>SPASI</kbd> Dorong</span><span><kbd>E</kbd> Jurus</span><span><kbd>ESC</kbd> Jeda</span></div>
     <div class="touch-controls">
       <div
-        id="joystick" ref="joystick" class="joystick" aria-label="Joystick kendali kendaraan"
+        id="joystick" ref="joystick" class="joystick" aria-label="Joystick sudut luncur dan senggol"
         @pointerdown="pointer.stickDown" @pointermove="pointer.stickMove" @lostpointercapture="pointer.stickLost"
       ><span ref="stick"></span></div>
-      <button id="touch-boost" ref="boost" class="primary touch-boost" type="button" @pointerdown="pointer.boostDown" @lostpointercapture="pointer.boostLost">Dorong</button>
+      <div class="touch-actions">
+        <button
+          id="touch-jurus" ref="jurus" class="secondary touch-jurus" type="button" :aria-disabled="!hud?.jurusReady"
+          @pointerdown="pointer.jurusDown" @lostpointercapture="pointer.jurusLost"
+        >Jurus</button>
+        <button id="touch-boost" ref="boost" class="primary touch-boost" type="button" @pointerdown="pointer.boostDown" @lostpointercapture="pointer.boostLost">Dorong</button>
+      </div>
     </div>
     <section id="pause-panel" class="screen-overlay" :hidden="!state.paused" aria-label="Permainan dijeda">
       <div class="overlay-card">

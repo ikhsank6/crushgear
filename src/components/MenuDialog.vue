@@ -91,12 +91,14 @@ defineExpose({ open });
     </div>
     <section id="dialog-help" :hidden="panel !== 'help'">
       <dl class="control-list">
-        <div><dt>Maju atau mundur</dt><dd><kbd>W</kbd> <kbd>S</kbd> atau <kbd>↑</kbd> <kbd>↓</kbd></dd></div>
-        <div><dt>Belok</dt><dd><kbd>A</kbd> <kbd>D</kbd> atau <kbd>←</kbd> <kbd>→</kbd></dd></div>
+        <div><dt>Sudut luncur (saat hitung mundur)</dt><dd><kbd>A</kbd> <kbd>D</kbd> atau <kbd>←</kbd> <kbd>→</kbd></dd></div>
+        <div><dt>Senggol gear yang melaju</dt><dd><kbd>A</kbd> <kbd>D</kbd> atau <kbd>←</kbd> <kbd>→</kbd></dd></div>
         <div><dt>Dorongan</dt><dd><kbd>Spasi</kbd></dd></div>
+        <div><dt>Jurus (saat meter penuh)</dt><dd><kbd>E</kbd></dd></div>
         <div><dt>Jeda</dt><dd><kbd>Esc</kbd></dd></div>
       </dl>
-      <p class="muted">Di ponsel, putar layar ke lanskap, lalu gunakan joystick dan tombol Dorong.</p>
+      <p class="muted">Gearmu melaju sendiri. Ronde dimenangkan kalau HP lawan habis, lawan terlempar keluar ring, atau HP-mu lebih banyak saat waktu habis.</p>
+      <p class="muted">Di ponsel, putar layar ke lanskap. Geser joystick ke kiri atau kanan, tahan Dorong, dan ketuk Jurus saat meternya penuh.</p>
     </section>
     <section id="dialog-history" :hidden="panel !== 'history'">
       <p id="history-message" class="muted" :class="{ error: history.error }" role="status">

@@ -91,6 +91,28 @@ export function spinNodes(model) {
   return model.children.flatMap(child => (child.name.startsWith('spin_') ? [child] : spinNodes(child)));
 }
 
+// Gear yang terpental melayang melewati dinding sambil berputar, lalu jatuh di luar arena.
+export function flingPose(car, reducedMotion) {
+  const t = car.fall;
+  if (!t) return { x: car.x, y: 0, z: car.z, rx: 0, ry: car.yaw, rz: 0 };
+  if (reducedMotion) return { x: car.x, y: -Math.min(4.8, t ** 2 * 7), z: car.z, rx: 0, ry: car.yaw, rz: 0 };
+  return {
+    x: car.x + car.flingX * t * 7,
+    y: Math.max(-4.8, 6 * t - 9 * t ** 2),
+    z: car.z + car.flingZ * t * 7,
+    rx: t * 5,
+    ry: car.yaw + t * 9,
+    rz: t * 2,
+  };
+}
+
+function aura() {
+  const mesh = ring(1.05, 2.55, 0xffffff, 0.42);
+  mesh.material.blending = THREE.AdditiveBlending;
+  mesh.visible = false;
+  return mesh;
+}
+
 function modelInstance(source) {
   const copy = source.clone();
   copy.traverse(child => {
@@ -167,6 +189,8 @@ export class Graphics {
     this.playerMark = marker(playerColor, false);
     this.rivalMark = marker(rivalColor, true);
     this.battle.add(this.playerMark, this.rivalMark);
+    this.auras = [aura(), aura()];
+    this.battle.add(...this.auras);
   }
 
   settings(settings) {
@@ -236,6 +260,7 @@ export class Graphics {
     this.rival = modelInstance(this.models[rival]);
     this.battle.add(this.player, this.rival);
     this.spinners = [...spinNodes(this.player), ...spinNodes(this.rival)];
+    [player, rival].forEach((id, i) => this.auras[i].material.color.set(gears[id].color));
     // Penunjuk arah diletakkan di depan moncong, supaya tidak tertutup senjata.
     this.playerMark.userData.tip.position.z = gears[player].front + 0.25;
     this.rivalMark.userData.tip.position.z = gears[rival].front + 0.25;
@@ -305,9 +330,14 @@ export class Graphics {
       return;
     }
     const pairs = [[view.player, this.player, this.playerMark], [view.rival, this.rival, this.rivalMark]];
-    for (const [car, mesh, mark] of pairs) {
-      mesh.position.set(car.x, -Math.min(4.8, car.fall ** 2 * 7), car.z);
-      mesh.rotation.set(car.fall * 2.3, car.yaw, car.fall * 0.6, 'YXZ');
+    for (const [index, [car, mesh, mark]] of pairs.entries()) {
+      const pose = flingPose(car, this.reducedMotion);
+      mesh.position.set(pose.x, pose.y, pose.z);
+      mesh.rotation.set(pose.rx, pose.ry, pose.rz, 'YXZ');
+      const glow = this.auras[index];
+      glow.visible = car.jurusTime > 0 && car.fall === 0;
+      glow.position.set(car.x, 0.04, car.z);
+      glow.scale.setScalar(this.reducedMotion ? 1 : 1 + 0.09 * Math.sin(performance.now() / 70));
       mark.position.set(car.x, 0.025, car.z);
       mark.rotation.y = car.yaw;
       mark.scale.setScalar(car.boostTime > 0 && !this.reducedMotion ? 1.06 : 1);
