@@ -11,6 +11,7 @@ export function hudSnapshot(view) {
     weakWall: view.pressure >= 0.5,
     cutinSide: view.cutin?.side ?? null,
     cutinId: view.cutin?.id ?? null,
+    cutinPhase: view.cutin?.phase ?? null,
     seconds: Math.ceil(view.remaining),
     round: view.round,
     playerScore: view.score.player,

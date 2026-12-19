@@ -97,6 +97,7 @@ defineExpose({ open });
         <div><dt>Jurus (saat meter penuh)</dt><dd><kbd>E</kbd></dd></div>
         <div><dt>Jeda</dt><dd><kbd>Esc</kbd></dd></div>
       </dl>
+      <p class="muted">Jurus memanggil roh penjaga yang menyerang lawan. Saat lawan memanggil, tahan Dorong ketika serangannya mendarat untuk bertahan.</p>
       <p class="muted">Gearmu melaju sendiri. Gear kalah kalau terlempar keluar ring. Makin lama ronde berjalan, dinding makin lemah. Kalau waktu habis tanpa ada yang keluar, ronde seri.</p>
       <p class="muted">Di ponsel, putar layar ke lanskap. Geser joystick ke kiri atau kanan, tahan Dorong, dan ketuk Jurus saat meternya penuh.</p>
     </section>

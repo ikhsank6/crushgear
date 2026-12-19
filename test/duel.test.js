@@ -3,6 +3,7 @@ import { before, test } from 'node:test';
 import { Sound } from '../src/audio.js';
 import { CLASH, EJECT, gearIds, gears, JURUS, PRESSURE, STEP } from '../src/config.js';
 import { Duel, initPhysics } from '../src/game.js';
+import { GUARD, spirits, strikeVelocity, SUMMON } from '../src/jurus.js';
 import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringPressure, ringWall, roundResult } from '../src/rules.js';
 
 before(initPhysics);
@@ -239,41 +240,89 @@ const place = (car, x, z, yaw) => {
 
 test('every gear has its own jurus name', () => {
   assert.equal(new Set(gearIds.map(id => gears[id].jurus)).size, gearIds.length);
+  assert.equal(new Set(gearIds.map(id => spirits[id].kind)).size, gearIds.length);
 });
 
-test('a jurus freezes the duel for its cut-in, then charges at the opponent', t => {
+test('each spirit strikes in its own way', () => {
+  const caster = { x: -3, z: 0 };
+  const victim = { x: 2, z: 1 };
+  const sword = strikeVelocity('sword', caster, victim, false);
+  const dragon = strikeVelocity('dragon', caster, victim, false);
+  const thunder = strikeVelocity('thunder', caster, victim, false);
+  const phoenix = strikeVelocity('phoenix', caster, victim, false);
+  const wolf = strikeVelocity('wolf', caster, victim, false);
+  const mantis = strikeVelocity('mantis', caster, victim, false);
+  assert.ok(phoenix.x > phoenix.z && phoenix.z > dragon.z);
+  assert.ok(wolf.z > phoenix.z && wolf.x > 0);
+  const speed = v => Math.hypot(v.x, v.z);
+  for (const v of [sword, dragon, thunder, phoenix, wolf, mantis]) assert.ok(Math.abs(speed(v) - SUMMON.speed) < 0.001);
+  // Gergaji: ke ujung arena terdekat, di sini ujung +x.
+  assert.ok(mantis.x / speed(mantis) > 0.9 && strikeVelocity('mantis', caster, { x: -2, z: 1 }, false).x < 0);
+  // Bor: lurus menjauhi pemanggil.
+  assert.ok(dragon.x / speed(dragon) > 0.95);
+  // Petir: ke dinding terdekat, di sini sisi +z.
+  assert.ok(thunder.z / speed(thunder) > 0.99);
+  // Ksatria pedang: menyamping dari garis pemanggil ke lawan, ke arah dinding yang lebih dekat.
+  assert.ok(sword.z / speed(sword) > 0.7);
+  assert.ok(Math.abs(speed(strikeVelocity('dragon', caster, victim, true)) - SUMMON.speed * GUARD.scale) < 0.001);
+});
+
+const summonFrames = Math.ceil((SUMMON.rise + SUMMON.strike) / STEP) + 1;
+
+test('a jurus summons its spirit while the duel holds still, then the spirit strikes', t => {
   const events = [];
-  const duel = new Duel('lincah', 'genta', (kind, data) => events.push([kind, data]));
-  t.after(() => duel.free());
-  run(duel, 180);
-  place(duel.player, -6, 0, 0);
-  place(duel.rival, 6, 0, -Math.PI / 2);
-  duel.player.meter = 100;
-  run(duel, 1, special);
-  assert.deepEqual(events.at(-1), ['jurus', { side: 'player', id: 'lincah' }]);
-  assert.deepEqual(duel.view.cutin, { side: 'player', id: 'lincah' });
-  const before = { ...duel.view.player };
-  const clock = duel.view.remaining;
-  run(duel, 30);
-  assert.equal(duel.view.player.x, before.x, 'moved during the cut-in');
-  assert.equal(duel.view.remaining, clock, 'the clock ran during the cut-in');
-  run(duel, Math.ceil(JURUS.cutin / STEP) - 30 + 3);
-  assert.equal(duel.view.cutin, null);
-  assert.ok(duel.player.body.linvel().x > JURUS.dash * 0.9, 'not charging: ' + duel.player.body.linvel().x);
-});
-
-test('a jurus hit blows the victim away while the attacker holds its ground', t => {
-  const hits = [];
-  const duel = new Duel('nadi', 'nadi', (kind, data) => { if (kind === 'impact') hits.push(data); });
+  const duel = new Duel('genta', 'lincah', (kind, data) => events.push([kind, data]));
   t.after(() => duel.free());
   run(duel, 180);
   place(duel.player, -3, 0, Math.PI / 2);
-  place(duel.rival, 2, 0, -Math.PI / 2);
+  place(duel.rival, 3, 0, -Math.PI / 2);
   duel.player.meter = 100;
   run(duel, 1, special);
-  for (let frame = 0; frame < 200 && !hits.length; frame++) run(duel, 1);
-  assert.equal(hits[0].jurus, 'player');
-  const speed = car => Math.hypot(car.body.linvel().x, car.body.linvel().z);
-  assert.ok(speed(duel.rival) > 10, 'victim speed ' + speed(duel.rival));
-  assert.ok(speed(duel.player) <= 3.5, 'attacker speed ' + speed(duel.player));
+  assert.equal(events.at(-1)[0], 'jurus');
+  assert.equal(duel.view.cutin.side, 'player');
+  assert.equal(duel.view.cutin.phase, 'summon');
+  const before = { ...duel.view.player };
+  const clock = duel.view.remaining;
+  run(duel, Math.ceil(SUMMON.rise / STEP) + 1);
+  assert.equal(duel.view.cutin.phase, 'strike');
+  assert.ok(events.some(([kind]) => kind === 'strike'));
+  assert.equal(duel.view.player.x, before.x, 'the caster rammed instead of summoning');
+  assert.equal(duel.view.remaining, clock, 'the clock ran during the summon');
+  run(duel, summonFrames - Math.ceil(SUMMON.rise / STEP) - 1);
+  assert.equal(duel.view.cutin, null);
+  const hit = events.find(([kind]) => kind === 'impact')[1];
+  assert.equal(hit.jurus, 'player');
+  assert.ok(duel.rival.body.linvel().x > SUMMON.speed * 0.9, 'victim not launched');
+  assert.ok(Math.abs(duel.player.body.linvel().x) < 1, 'caster should hold its ground');
+});
+
+test('pressing boost as the spirit lands softens the blow and costs energy', t => {
+  const duel = new Duel('lincah', 'genta', () => {});
+  t.after(() => duel.free());
+  run(duel, 180);
+  place(duel.player, -3, 0, Math.PI / 2);
+  place(duel.rival, 3, 0, -Math.PI / 2);
+  duel.rival.meter = 100;
+  duel.rival.lastSpecial = false;
+  duel.player.energy = 100;
+  // Lawan memanggil, pemain menahan Dorong.
+  duel.freeze = 0;
+  duel.summon(['rival']);
+  run(duel, summonFrames, { steer: 0, boost: true });
+  const v = duel.player.body.linvel();
+  assert.ok(Math.hypot(v.x, v.z) < SUMMON.speed * 0.7, 'guard did not soften the hit');
+  assert.ok(duel.player.energy < 70);
+});
+
+test('a jurus finishes off a gear that is near the wall', t => {
+  const duel = new Duel('nadi', 'genta', () => {});
+  t.after(() => duel.free());
+  run(duel, 180);
+  place(duel.player, -5, -2, 0);
+  place(duel.rival, 0, 3.2, 0);
+  duel.player.meter = 100;
+  run(duel, 1, special);
+  duel.rival.energy = 0;
+  run(duel, summonFrames + 40);
+  assert.deepEqual(duel.rounds[0], { winner: 'player', reason: 'ringout' });
 });

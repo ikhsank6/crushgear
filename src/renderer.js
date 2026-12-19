@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gears, gearIds } from './config.js';
+import { moveWeapons, weaponNodes } from './weapons.js';
 import { JurusEffects } from './effects.js';
+import { spirits, SUMMON } from './jurus.js';
+import { OPENING, OpeningShow } from './opening.js';
+import { Spirits } from './spirits.js';
 
 const playerColor = 0x37b6ff;
 const rivalColor = 0xff5a4d;
@@ -12,6 +16,9 @@ const garageAngles = {
   lincah: { yaw: 0.89, elevation: 0.46 },
   genta: { yaw: 0.55, elevation: 0.65 },
   nadi: { yaw: -0.57, elevation: 0.62 },
+  phoenix: { yaw: -0.48, elevation: 0.52 },
+  tyrex: { yaw: -0.28, elevation: 0.39 },
+  mantis: { yaw: 0.62, elevation: 0.6 },
 };
 
 // Kamera duel: pandangan vertikalnya 36 derajat dan miring 50 derajat. Saat gear berdekatan kamera
@@ -159,8 +166,13 @@ function marker(color, rival) {
   return group;
 }
 
-export function spinNodes(model) {
-  return model.children.flatMap(child => (child.name.startsWith('spin_') ? [child] : spinNodes(child)));
+export function spinNodes(model, prefix = 'spin_') {
+  return model.children.flatMap(child => (child.name.startsWith(prefix) ? [child] : spinNodes(child, prefix)));
+}
+
+// Gergaji berputar mendatar, jadi dipisahkan dari roda samping.
+export function sawNodes(model) {
+  return spinNodes(model, 'saw_');
 }
 
 // Gear yang terpental melayang melewati dinding sambil berputar, lalu jatuh di luar arena.
@@ -207,17 +219,28 @@ export class Graphics {
 
     this.garage = new THREE.Scene();
     this.battle = new THREE.Scene();
+    this.opening = new THREE.Scene();
     lightScene(this.garage, this.environment.texture, true);
     lightScene(this.battle, this.environment.texture, false);
+    lightScene(this.opening, this.environment.texture, false);
+    const fireRim = new THREE.DirectionalLight(0xff772e, 2.4);
+    fireRim.position.set(0, -4, -10);
+    this.opening.add(fireRim);
     this.garage.add(makeStage());
     this.showcase = new THREE.Group();
     this.garage.add(this.showcase);
 
     this.garageCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
     this.battleCamera = new THREE.PerspectiveCamera(battleFov, 1, 0.1, 120);
+    this.openingCamera = new THREE.PerspectiveCamera(OPENING.fov, 1, 0.1, 80);
+    this.openingCamera.position.set(0, OPENING.cameraY, OPENING.cameraZ);
+    this.openingCamera.lookAt(0, OPENING.cameraY, 0);
+    this.openingShow = null;
+    this.onOpeningPass = null;
     this.follow = null;
     this.cutCamera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
-    this.cutAge = 0;
+    this.acting = null;
+    this.previewTime = null;
     this.mode = 'garage';
     this.resize = new ResizeObserver(() => this.updateSize());
     this.resize.observe(canvas);
@@ -226,19 +249,26 @@ export class Graphics {
     this.quality = '';
     this.shake = 0;
     this.spinners = [];
+    this.saws = [];
+    this.weapons = [];
+    this.stroke = 0;
   }
 
   spin(angle) {
     if (this.reducedMotion) return;
     for (const node of this.spinners) node.rotation.x += angle;
+    // Gergaji kiri dan kanan berputar berlawanan, ke arah dalam.
+    for (const node of this.saws) node.rotation.y += node.name.endsWith('left') ? angle : -angle;
+    moveWeapons(this.weapons, this.stroke += angle);
   }
 
-  async load() {
+  async load(openingId = null, onOpeningReady = null) {
     const loader = new GLTFLoader();
     const ids = [...gearIds, 'arena'];
     await Promise.all(ids.map(async id => {
       const { scene } = await loader.loadAsync(assetUrl(id));
       this.models[id] = scene;
+      if (id === openingId && onOpeningReady) onOpeningReady();
     }));
     const arena = this.models.arena;
     arena.traverse(child => {
@@ -255,6 +285,8 @@ export class Graphics {
     this.rivalMark = marker(rivalColor, true);
     this.battle.add(this.playerMark, this.rivalMark);
     this.effects = new JurusEffects(this.battle);
+    this.summons = [new Spirits(this.battle), new Spirits(this.battle)];
+    this.preview = new Spirits(this.garage);
   }
 
   settings(settings) {
@@ -280,11 +312,17 @@ export class Graphics {
     // Gear digeser dari tengah supaya tidak tertutup panel: ke kanan di layar lebar, ke atas di
     // layar tegak.
     if (aspect >= 1) this.garageCamera.setViewOffset(width, height, -width * 0.07, height * 0.04, width, height);
-    else this.garageCamera.setViewOffset(width, height, 0, height * 0.14, width, height);
+    else {
+      const shift = height < 740 ? 0.21 : 0.14;
+      this.garageCamera.setViewOffset(width, height, 0, height * shift, width, height);
+    }
     this.garageCamera.updateProjectionMatrix();
 
     this.battleCamera.aspect = aspect;
     this.battleCamera.updateProjectionMatrix();
+
+    this.openingCamera.aspect = aspect;
+    this.openingCamera.updateProjectionMatrix();
   }
 
   thumbnail(id) {
@@ -308,9 +346,14 @@ export class Graphics {
   }
 
   select(id) {
+    this.preview?.clear();
+    this.previewTime = null;
+    this.shown = id;
     this.showcase.clear();
     this.showcase.add(modelInstance(this.models[id]));
     this.spinners = spinNodes(this.showcase);
+    this.saws = sawNodes(this.showcase);
+    this.weapons = weaponNodes(this.showcase);
     const { yaw, elevation } = garageAngles[id];
     this.showcase.rotation.y = yaw;
     this.previewDelay = 3;
@@ -318,7 +361,19 @@ export class Graphics {
     this.garageCamera.lookAt(0, 0.36, 0);
   }
 
+  openingMode(id, onPass = null) {
+    this.openingShow?.clear();
+    this.openingShow = new OpeningShow(this.opening, this.models[id], gears[id].color);
+    this.onOpeningPass = onPass;
+    this.mode = 'opening';
+    this.renderer.toneMappingExposure = 1.3;
+    this.updateSize();
+  }
+
   garageMode() {
+    this.openingShow?.clear();
+    this.openingShow = null;
+    this.onOpeningPass = null;
     this.mode = 'garage';
     this.renderer.toneMappingExposure = 1.25;
     this.clearParticles();
@@ -331,9 +386,10 @@ export class Graphics {
     this.rival = modelInstance(this.models[rival]);
     this.battle.add(this.player, this.rival);
     this.spinners = [...spinNodes(this.player), ...spinNodes(this.rival)];
+    this.saws = [...sawNodes(this.player), ...sawNodes(this.rival)];
+    this.weapons = [...weaponNodes(this.player), ...weaponNodes(this.rival)];
     this.ids = [player, rival];
     this.effects.setup(this.ids);
-    this.cutAge = 0;
     this.follow = null;
     // Penunjuk arah diletakkan di depan moncong, supaya tidak tertutup senjata.
     this.playerMark.userData.tip.position.z = gears[player].front + 0.25;
@@ -348,6 +404,16 @@ export class Graphics {
     this.particles = [];
     this.shake = 0;
     this.effects?.clear();
+    for (const summon of this.summons ?? []) summon.clear();
+    this.acting = null;
+  }
+
+  // Di garasi: putar animasi roh gear yang sedang dipilih.
+  previewJurus(color) {
+    if (!this.shown) return;
+    this.previewTime = 0;
+    this.showcase.rotation.y = Math.PI / 2;
+    this.preview.summon(spirits[this.shown].kind, color, { x: 0, z: 0 }, { x: 6, z: 0 });
   }
 
   impact({ x, z, strength, jurus = null }) {
@@ -405,12 +471,26 @@ export class Graphics {
   }
 
   render(dt, view) {
+    if (this.mode === 'opening') {
+      if (this.openingShow) {
+        const result = this.openingShow.update(dt, this.openingCamera.aspect);
+        if (result.passed) this.onOpeningPass?.();
+      }
+      this.renderer.render(this.opening, this.openingCamera);
+      return;
+    }
     if (this.mode === 'garage') {
+      this.spin(dt * 8);
+      if (this.previewTime !== null) {
+        this.renderPreview(dt);
+        return;
+      }
       this.previewDelay = Math.max(0, this.previewDelay - dt);
       if (!this.reducedMotion && !this.previewDelay) this.showcase.rotation.y += dt * 0.18;
       this.renderer.render(this.garage, this.garageCamera);
       return;
     }
+    this.act(dt, view);
     const pairs = [[view.player, this.player, this.playerMark], [view.rival, this.rival, this.rivalMark]];
     this.frameDuel(dt, view);
     const camera = this.frameCutin(dt, view);
@@ -420,6 +500,8 @@ export class Graphics {
       mesh.rotation.set(pose.rx, pose.ry, pose.rz, 'YXZ');
       const casting = view.cutin?.side === (index ? 'rival' : 'player');
       this.effects.update(dt, index, car, { casting, hushed: Boolean(view.cutin) && !casting, camera, calm: this.reducedMotion });
+      // Lambang dan kubah lama digantikan roh.
+      this.effects.auras[index].emblem.visible = this.effects.auras[index].dome.visible = false;
       mark.position.set(car.x, 0.025, car.z);
       mark.rotation.y = car.yaw;
       mark.scale.setScalar(car.boostTime > 0 && !this.reducedMotion ? 1.06 : 1);
@@ -445,24 +527,75 @@ export class Graphics {
     this.battleCamera.lookAt(x + shake, 0, z + 0.6);
   }
 
-  // Selama cut-in kamera mendekat ke penyerang dari sisi yang membelakangi lawan, jadi lawan
-  // terlihat di latar dan tidak menghalangi.
-  frameCutin(dt, view) {
-    if (!view.cutin || this.reducedMotion) {
-      this.cutAge = 0;
-      return this.battleCamera;
+  // Memunculkan roh saat jurus dipanggil dan menjalankannya sampai memudar.
+  act(dt, view) {
+    const { cutin } = view;
+    // Daftar pemanggil yang baru berarti jurus baru, walau roh sebelumnya masih memudar.
+    if (cutin && this.acting?.casters !== cutin.casters) {
+      for (const summon of this.summons) summon.clear();
+      this.acting = { time: 0, casters: cutin.casters };
+      cutin.casters.forEach(side => {
+        const index = side === 'player' ? 0 : 1;
+        const target = side === 'player' ? view.rival : view.player;
+        const id = this.ids[index];
+        this.summons[index].summon(spirits[id].kind, gears[id].color, view[side], target);
+      });
     }
-    this.cutAge += dt;
-    const car = view[view.cutin.side];
-    const other = view[view.cutin.side === 'player' ? 'rival' : 'player'];
-    const progress = Math.min(1, this.cutAge);
-    const angle = Math.atan2(car.x - other.x, car.z - other.z) + 0.75 - progress * 0.4;
-    const distance = 7.4 - progress * 1.6;
+    if (!this.acting) return;
+    this.acting.time = cutin ? cutin.time : Math.max(this.acting.time, SUMMON.rise + SUMMON.strike) + dt;
+    let alive = false;
+    for (const summon of this.summons) alive = summon.pose(this.acting.time, this.reducedMotion) || alive;
+    if (!alive) this.acting = null;
+  }
+
+  // Kamera sinematik: menengadah ke roh saat muncul, lalu mundur ke samping melihat serangannya.
+  frameCutin(dt, view) {
+    const { cutin } = view;
+    if (!cutin || this.reducedMotion) return this.battleCamera;
+    const car = view[cutin.side];
+    const other = view[cutin.side === 'player' ? 'rival' : 'player'];
+    const gap = Math.hypot(other.x - car.x, other.z - car.z) || 1;
+    const fx = (other.x - car.x) / gap;
+    const fz = (other.z - car.z) / gap;
+    // Sisi garis serang yang menghadap penonton (z positif).
+    const turn = fx >= 0 ? 1 : -1;
+    const sx = -fz * turn;
+    const sz = fx * turn;
     const { clientWidth: width, clientHeight: height } = this.canvas;
-    this.cutCamera.aspect = width / height || 1;
+    const aspect = width / height || 1;
+    const fit = Math.max(1, 1.6 / aspect);
+
+    const drift = Math.min(1, cutin.time / SUMMON.rise);
+    const close = new THREE.Vector3(
+      car.x + (fx * (7.5 - drift) + sx * (9.5 + drift)) * fit, 2.6 + drift * 0.8,
+      car.z + (fz * (7.5 - drift) + sz * (9.5 + drift)) * fit);
+    const closeAim = new THREE.Vector3(car.x - fx * 0.8, 3.5, car.z - fz * 0.8);
+    const wide = new THREE.Vector3(
+      (car.x + other.x) / 2 + sx * (13 + gap * 0.7) * fit, 7 + gap * 0.15,
+      (car.z + other.z) / 2 + sz * (13 + gap * 0.7) * fit);
+    const wideAim = new THREE.Vector3((car.x + other.x) / 2, 2.2, (car.z + other.z) / 2);
+    const t = Math.min(1, Math.max(0, (cutin.time - SUMMON.rise) / 0.35));
+    const blend = t * t * (3 - 2 * t);
+
+    this.cutCamera.aspect = aspect;
     this.cutCamera.updateProjectionMatrix();
-    this.cutCamera.position.set(car.x + Math.sin(angle) * distance, 4.2 - progress, car.z + Math.cos(angle) * distance);
-    this.cutCamera.lookAt(car.x, -0.1, car.z);
+    this.cutCamera.position.lerpVectors(close, wide, blend);
+    this.cutCamera.lookAt(closeAim.lerp(wideAim, blend));
     return this.cutCamera;
+  }
+
+  renderPreview(dt) {
+    this.previewTime += dt;
+    // Layar tegak sudah memakai FOV horizontal tetap. Menjauhkan kamera lagi
+    // akan mendorong model melewati batas jarak pandang.
+    const { aspect } = this.garageCamera;
+    const fit = aspect < 1 ? 1.23 : Math.max(1, 1.5 / aspect);
+    if (!this.preview.pose(this.previewTime, this.reducedMotion)) {
+      this.select(this.shown);
+    } else {
+      this.garageCamera.position.set(9 * fit, 7, 23 * fit);
+      this.garageCamera.lookAt(1, 3.6, 0);
+    }
+    this.renderer.render(this.garage, this.garageCamera);
   }
 }

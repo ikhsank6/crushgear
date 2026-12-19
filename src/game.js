@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { AUTO, CLASH, EJECT, gears, JURUS, PRESSURE, RIVAL_LAUNCH, ROUND_SECONDS, STEP } from './config.js';
+import { AUTO, CLASH, EJECT, gears, PRESSURE, RIVAL_LAUNCH, ROUND_SECONDS, STEP } from './config.js';
+import { GUARD, spirits, strikeVelocity, SUMMON } from './jurus.js';
 import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringPressure, ringWall, roundResult } from './rules.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -32,7 +33,7 @@ function createCar(world, id, x, z, yaw, launch = 0) {
   );
   const car = { id, spec, body, collider, yaw: yaw + launch, baseYaw: yaw, launch, energy: 100, recharge: 0,
     boostTime: 0, lastBoost: false, speed: 0, out: false, hit: 0, fall: 0,
-    meter: 0, jurusTime: 0, lastSpecial: false, launched: 0, flingX: 0, flingZ: 0 };
+    meter: 0, lastSpecial: false, launched: 0, flingX: 0, flingZ: 0 };
   rotate(car);
   return car;
 }
@@ -45,11 +46,8 @@ function rotate(car) {
 function fireJurus(car, special) {
   const fired = special && !car.lastSpecial && car.meter >= 100;
   car.lastSpecial = Boolean(special);
-  if (!fired) return false;
-  car.meter = 0;
-  car.jurusTime = JURUS.seconds;
-  car.launched = 0;
-  return true;
+  if (fired) car.meter = 0;
+  return fired;
 }
 
 function driveCar(car, { steer, boost }, target, onEvent) {
@@ -58,7 +56,6 @@ function driveCar(car, { steer, boost }, target, onEvent) {
   car.recharge = Math.max(0, car.recharge - STEP);
   car.boostTime = Math.max(0, car.boostTime - STEP);
   car.hit = Math.max(0, car.hit - STEP);
-  car.jurusTime = Math.max(0, car.jurusTime - STEP);
   car.launched = Math.max(0, car.launched - STEP);
   if (!car.recharge) car.energy = Math.min(100, car.energy + 28 * STEP);
   // Selama melayang akibat hantaman, gear tidak bisa mengemudi atau mengerem ke samping.
@@ -69,16 +66,6 @@ function driveCar(car, { steer, boost }, target, onEvent) {
 
   const here = body.translation();
   const bearing = Math.atan2(target.x - here.x, target.z - here.z);
-  // Selama jurus, gear menerjang lurus ke lawan dan tidak bisa dibelokkan.
-  if (car.jurusTime > 0) {
-    car.yaw = bearing;
-    rotate(car);
-    car.speed = JURUS.dash;
-    car.lastBoost = boost;
-    const dash = { x: Math.sin(bearing) * JURUS.dash, y: 0, z: Math.cos(bearing) * JURUS.dash };
-    body.setLinvel(dash, true);
-    return dash;
-  }
   const toTarget = wrapAngle(bearing - car.yaw);
   const homing = clamp(toTarget, -AUTO.homing * STEP, AUTO.homing * STEP);
   car.yaw = wrapAngle(car.yaw + steer * spec.steering * AUTO.nudge * STEP + homing);
@@ -149,9 +136,12 @@ function rivalInput(ai, player, time) {
   return {
     steer: 0,
     boost: facing < 0.3 && gap > 0 && gap < 3.5 && Math.sin(time * 2.4) > 0.15,
-    special: ai.meter >= 100 && gap < 3,
+    special: ai.meter >= 100 && gap < 6,
   };
 }
+
+// Lawan menahan jurus hanya pada sebagian kesempatan.
+const rivalGuards = time => Math.sin(time * 7.3) > 0.35;
 
 export class Duel {
   constructor(playerId, rivalId, onEvent) {
@@ -237,23 +227,23 @@ export class Duel {
     if (this.phase !== 'live') return;
     if (this.freeze > 0) {
       this.freeze -= STEP;
-      if (this.freeze <= 0) this.cutin = null;
+      const time = this.cutin.time + STEP;
+      const phase = time >= SUMMON.rise ? 'strike' : 'summon';
+      const changed = phase !== this.cutin.phase;
+      this.cutin = { ...this.cutin, time, phase };
+      if (changed) this.onEvent('strike', this.cutin);
+      if (this.freeze <= 0) this.strike(input);
       return;
     }
 
     const p = this.player.body.translation();
     const r = this.rival.body.translation();
     const inputs = [input, rivalInput(this.rival, this.player, this.roundTime)];
-    let fired = false;
-    for (const [index, car] of [this.player, this.rival].entries()) {
-      if (!fireJurus(car, inputs[index].special)) continue;
-      fired = true;
-      this.freeze = JURUS.cutin;
-      this.hitCooldown = 0;
-      this.cutin = { side: index ? 'rival' : 'player', id: car.id };
-      this.onEvent('jurus', this.cutin);
+    const casters = ['player', 'rival'].filter((side, index) => fireJurus(this[side], inputs[index].special));
+    if (casters.length) {
+      this.summon(casters);
+      return;
     }
-    if (fired) return;
 
     this.roundTime += STEP;
     this.remaining = Math.max(0, ROUND_SECONDS - this.roundTime);
@@ -297,38 +287,61 @@ export class Duel {
       [this.player, this.rival, dx, dz, pushB / (pushA + pushB)],
       [this.rival, this.player, -dx, -dz, pushA / (pushA + pushB)],
     ];
-    // Dibaca sebelum diubah, supaya kedua sisi menilai jurus yang sama.
-    const casting = [this.player.jurusTime > 0, this.rival.jurusTime > 0];
     for (const [car, opponent, x, z, share] of sides) {
       const charge = clamp(share * 2, 0.5, 1.5);
       const facing = Math.sin(car.yaw) * x + Math.cos(car.yaw) * z;
       // Dihantam dari samping belakang lebih mudah terpental daripada dari depan.
       const exposed = facing > 0.58 ? 0.85 : facing < -0.55 ? 1.15 : 1;
       const strength = (opponent.spec.mass / car.spec.mass) ** CLASH.massPower;
-      const jurus = casting[opponent === this.player ? 0 : 1];
-      // Penyerang berjurus tetap di tempat, kecuali jurus lawan juga mengenainya.
-      const braced = !jurus && casting[car === this.player ? 0 : 1];
       car.hit = 0.28;
       car.meter = Math.min(100, car.meter + meterGain(impact));
       // Minimal 3 supaya dua gear selalu terpisah, tidak saling dorong di tempat.
-      const knock = braced ? 3 : Math.max(3, knockbackSpeed(approach, strength * charge * exposed, jurus))
+      const knock = Math.max(3, knockbackSpeed(approach, strength * charge * exposed, false))
         * (1 + this.pressure * (PRESSURE.knock - 1));
       car.body.setLinvel({ x: -x * knock, y: 0, z: -z * knock }, true);
-      const flight = EJECT.window + (PRESSURE.window - EJECT.window) * this.pressure;
-      car.launched = braced ? 0 : Math.max(flight, jurus ? JURUS.window : 0);
+      car.launched = EJECT.window + (PRESSURE.window - EJECT.window) * this.pressure;
     }
-    // Jurus habis begitu mengenai lawan.
-    this.player.jurusTime = 0;
-    this.rival.jurusTime = 0;
     this.hitCooldown = 0.43;
-    const jurus = casting[0] && casting[1] ? 'both' : casting[0] ? 'player' : casting[1] ? 'rival' : null;
-    this.onEvent('impact', { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, strength: Math.min(1, impact / 18), jurus });
+    this.onEvent('impact', { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, strength: Math.min(1, impact / 18), jurus: null });
+  }
+
+  // Duel berhenti selama roh muncul. `casters` berisi sisi yang memanggil.
+  summon(casters) {
+    this.casters = casters;
+    this.freeze = SUMMON.rise + SUMMON.strike;
+    this.hitCooldown = 0;
+    this.cutin = { side: casters[0], id: this[casters[0]].id, casters, time: 0, phase: 'summon' };
+    this.onEvent('jurus', this.cutin);
+  }
+
+  strike(input) {
+    const guards = { player: input.boost, rival: rivalGuards(this.roundTime) };
+    const places = { player: { ...this.player.body.translation() }, rival: { ...this.rival.body.translation() } };
+    for (const side of this.casters) {
+      const target = side === 'player' ? 'rival' : 'player';
+      const caster = this[side];
+      const victim = this[target];
+      const guarded = Boolean(guards[target]) && victim.energy >= GUARD.cost;
+      if (guarded) {
+        victim.energy -= GUARD.cost;
+        victim.recharge = 0.9;
+        victim.lastBoost = true;
+      }
+      const push = strikeVelocity(spirits[caster.id].kind, places[side], places[target], guarded);
+      victim.body.setLinvel({ x: push.x, y: 0, z: push.z }, true);
+      victim.launched = guarded ? GUARD.window : SUMMON.window;
+      victim.hit = 0.5;
+      if (!this.casters.includes(target)) caster.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      this.onEvent('impact', { x: places[target].x, z: places[target].z, strength: 1, jurus: side, guarded });
+    }
+    this.cutin = null;
+    this.hitCooldown = 0.43;
   }
 
   get view() {
     const car = item => ({ ...item.body.translation(), id: item.id, yaw: item.yaw,
       energy: item.energy, boostTime: item.boostTime, hit: item.hit, fall: item.fall,
-      meter: item.meter, jurusTime: item.jurusTime, flingX: item.flingX, flingZ: item.flingZ });
+      meter: item.meter, flingX: item.flingX, flingZ: item.flingZ });
     return {
       player: car(this.player), rival: car(this.rival),
       countdown: Math.max(1, Math.ceil(this.countdown - 0.00001)),

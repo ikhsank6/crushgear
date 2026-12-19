@@ -1,6 +1,7 @@
 import { nextTick, reactive, shallowRef } from 'vue';
 import { Sound } from '../audio.js';
 import { gears, gearIds, reasonLabels } from '../config.js';
+import { enterLandscape } from '../fullscreen.js';
 import { Duel, initPhysics } from '../game.js';
 import { hudSnapshot, sameSnapshot, stepGear } from '../hud.js';
 import { readInput } from '../input.js';
@@ -13,10 +14,13 @@ import { clearData, defaults, listMatches, readSettings, saveMatch, saveSettings
 export const outcomes = { win: 'Menang', loss: 'Kalah', draw: 'Seri' };
 const heldCodes = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE']);
 
-export function useGame() {
+export function useGame(showOpening = false) {
+  const requestedGear = new URLSearchParams(location.search).get('gear');
   const state = reactive({
     screen: 'garage',
-    selected: 'lincah',
+    opening: showOpening,
+    openingPass: 0,
+    selected: gearIds.includes(requestedGear) ? requestedGear : gearIds[0],
     ready: false,
     paused: false,
     portrait: false,
@@ -57,22 +61,51 @@ export function useGame() {
   let slow = 0;
   let introLeft = 0;
   let updateReady = false;
+  let modelsLoaded = false;
+  let thumbsBuilt = false;
+
+  function buildThumbnails() {
+    if (!modelsLoaded || thumbsBuilt || !graphics) return;
+    thumbsBuilt = true;
+    for (const id of gearIds) state.thumbnails[id] = graphics.thumbnail(id);
+    graphics.select(state.selected);
+  }
 
   async function refreshGarage() {
-    if (!updateReady || state.screen !== 'garage') return;
+    if (!updateReady || state.opening || state.screen !== 'garage') return;
     await saver.settled();
-    if (!updateReady || state.screen !== 'garage' || saver.pending.size || document.querySelector('dialog[open]')) return;
+    if (!updateReady || state.opening || state.screen !== 'garage' || saver.pending.size || document.querySelector('dialog[open]')) return;
     updateReady = false;
     location.reload();
   }
 
+  function finishOpening() {
+    if (!state.opening) return;
+    state.opening = false;
+    if (slots[state.screen]) slots[state.screen].append(canvas);
+    graphics?.garageMode();
+    buildThumbnails();
+    refreshGarage();
+  }
+
   function attachSlot(name, element) {
     slots[name] = element;
+    if (state.opening) {
+      if (name === 'opening') element.append(canvas);
+      return;
+    }
     if (name === state.screen) element.append(canvas);
   }
 
   function attachControls(elements) {
     Object.assign(controls, elements);
+  }
+
+  function previewJurus() {
+    if (!state.ready) return;
+    sound.unlock();
+    sound.play('jurus');
+    graphics.previewJurus(gears[state.selected].color);
   }
 
   function select(id) {
@@ -89,6 +122,7 @@ export function useGame() {
     sound.volume = state.settings.volume;
     document.documentElement.classList.toggle('calm', state.settings.reducedMotion);
     graphics?.settings(state.settings);
+    if (state.opening && state.settings.reducedMotion && graphics?.mode === 'opening') graphics.garageMode();
   }
 
   function resetInput() {
@@ -149,6 +183,8 @@ export function useGame() {
 
   function startMatch(repeat = false) {
     if (!state.ready) return;
+    // Beri waktu layar berputar sebelum memutuskan perlu jeda atau tidak.
+    enterLandscape().then(() => setTimeout(orientation, 400));
     if (!repeat || !state.pair) {
       const opponents = gearIds.filter(id => id !== state.selected);
       state.pair = [state.selected, opponents[Math.floor(Math.random() * opponents.length)]];
@@ -162,7 +198,7 @@ export function useGame() {
     currentRecord = undefined;
     duel = new Duel(player, rival, (kind, data) => {
       if (kind === 'impact' || kind === 'wall') graphics.impact(data);
-      if (kind === 'impact' && data.jurus && !state.settings.reducedMotion) {
+      if (kind === 'impact' && data.jurus && !data.guarded && !state.settings.reducedMotion) {
         state.flash++;
         slow = 0.55;
       }
@@ -183,7 +219,6 @@ export function useGame() {
     state.matchSerial++;
     slots.battle.append(canvas);
     graphics.duelMode(player, rival);
-    orientation();
     nextTick(() => graphics.updateSize());
   }
 
@@ -246,6 +281,10 @@ export function useGame() {
   }
 
   function frame(seconds) {
+    if (state.opening) {
+      if (graphics?.mode === 'opening') graphics.render(seconds);
+      return;
+    }
     if (!duel) {
       graphics.render(seconds);
       return;
@@ -312,6 +351,7 @@ export function useGame() {
   function wireWindow() {
     portraitTouch = matchMedia('(pointer: coarse) and (orientation: portrait)');
     window.addEventListener('keydown', event => {
+      if (state.opening) return;
       // Di layar pilih gear, panah kiri dan kanan mengganti gear.
       const side = { ArrowLeft: -1, ArrowRight: 1 }[event.code];
       if (state.screen === 'garage' && side && !document.querySelector('dialog[open]')) {
@@ -361,9 +401,15 @@ export function useGame() {
     try {
       graphics = new Graphics(canvas);
       applySettings();
-      await Promise.all([graphics.load(), initPhysics()]);
-      for (const id of gearIds) state.thumbnails[id] = graphics.thumbnail(id);
-      graphics.select(state.selected);
+      const startOpening = () => {
+        if (!state.opening || state.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (slots.opening) slots.opening.append(canvas);
+        graphics.openingMode(state.selected, () => { state.openingPass++; });
+        loop.start();
+      };
+      await Promise.all([graphics.load(state.selected, startOpening), initPhysics()]);
+      modelsLoaded = true;
+      if (!state.opening) buildThumbnails();
       state.ready = true;
       state.loadStatus = { message: '', error: false };
       loop.start();
@@ -374,7 +420,7 @@ export function useGame() {
   }
 
   return {
-    state, gears, saver, pointer, boot, attachSlot, attachControls, select, setPause, skipIntro, startMatch, goGarage,
+    state, gears, saver, pointer, boot, finishOpening, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
     retryMatch, retryPending, storeSettings, removeData, history,
   };
 }

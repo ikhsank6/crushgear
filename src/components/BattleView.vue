@@ -1,6 +1,8 @@
 <script setup>
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
 import { gears } from '../config.js';
+import { spirits } from '../jurus.js';
+import GameIcon from './GameIcon.vue';
 import { announcement } from '../hud.js';
 import JurusCutin from './JurusCutin.vue';
 
@@ -38,6 +40,7 @@ watch(() => hud.value?.phase, (phase, previous) => {
   if (started.value) startTimer = setTimeout(() => { started.value = false; }, 800);
 });
 const banner = computed(() => (state.result || state.intro ? null : announcement(hud.value, started.value)));
+const mine = computed(() => spirits[state.pair?.[0]] ?? spirits.lincah);
 const winner = computed(() => fighters.value[state.result?.tone === 'loss' ? 1 : 0]);
 const scale = value => ({ transform: 'scaleX(' + (value ?? 100) / 100 + ')' });
 
@@ -63,15 +66,18 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
 </script>
 
 <template>
-  <main id="battle" class="battle" :hidden="state.screen !== 'duel'" aria-label="Arena duel">
+  <main id="battle" class="battle" @contextmenu.prevent :hidden="state.screen !== 'duel'" aria-label="Arena duel">
     <div id="battle-slot" ref="slot" class="battle-canvas" aria-hidden="true"></div>
-    <header class="hud">
+    <header class="hud" :class="{ cinema: hud?.cutinSide }">
       <section v-for="fighter in fighters" :key="fighter.side" class="fighter" :class="'fighter-' + fighter.side" :aria-label="'Gear ' + fighter.tag">
         <span class="portrait"><img :src="fighter.image" alt=""></span>
         <div class="nameplate">
           <p><span class="identity">{{ fighter.tag }}</span><strong :id="fighter.nameId">{{ fighter.name }}</strong></p>
           <span class="wins" role="img" :aria-label="'Menang ' + fighter.wins + ' dari 2 ronde'">
             <i v-for="round in 2" :key="round" :class="{ won: round <= fighter.wins }"></i>
+          </span>
+          <span v-if="fighter.side === 'rival'" class="rival-meter" :class="{ ready: hud?.rivalMeter >= 100 }" aria-label="Meter jurus lawan">
+            <span id="rival-jurus-bar" :style="scale(hud?.rivalMeter ?? 0)"></span>
           </span>
         </div>
       </section>
@@ -86,26 +92,27 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
       </button>
     </header>
 
-    <div class="gauges">
-      <div class="gauge gauge-player">
-        <div class="energy jurus-meter" :class="{ ready: hud?.jurusReady }">
-          <span>{{ hud?.jurusReady ? 'Jurus siap!' : 'Jurus' }}</span><kbd>E</kbd>
-          <div class="meter"><span id="jurus-bar" :style="scale(hud?.meter ?? 0)"></span></div>
-        </div>
-        <div class="energy boost-meter">
-          <span>Dorong</span><kbd>Spasi</kbd>
-          <div class="meter"><span id="energy-bar" :style="scale(hud?.energy)"></span></div>
-        </div>
-      </div>
-      <div class="gauge gauge-rival">
-        <div class="energy jurus-meter" :class="{ ready: hud?.rivalMeter >= 100 }">
-          <span>Jurus lawan</span>
-          <div class="meter"><span id="rival-jurus-bar" :style="scale(hud?.rivalMeter ?? 0)"></span></div>
-        </div>
+    <JurusCutin :side="hud?.cutinSide" :id="hud?.cutinId" :phase="hud?.cutinPhase" :flash="state.flash" :calm="state.settings.reducedMotion" />
+
+    <div class="controls" :class="hud?.cutinSide ? 'cinema-' + hud.cutinSide : null">
+      <div
+        id="joystick" ref="joystick" class="joystick" aria-label="Joystick sudut luncur dan senggol"
+        @pointerdown="pointer.stickDown" @pointermove="pointer.stickMove" @lostpointercapture="pointer.stickLost"
+      ><span ref="stick"></span></div>
+      <div class="actions">
+        <button
+          id="touch-boost" ref="boost" class="action boost" type="button" tabindex="-1" aria-keyshortcuts="Space"
+          :style="{ '--charge': hud?.energy ?? 100 }"
+          @pointerdown="pointer.boostDown" @lostpointercapture="pointer.boostLost"
+        ><GameIcon name="boost" /><span>Dorong</span><kbd>Spasi</kbd></button>
+        <button
+          id="touch-jurus" ref="jurus" class="action ultimate" :class="{ ready: hud?.jurusReady }" type="button" tabindex="-1"
+          aria-keyshortcuts="E" :aria-disabled="!hud?.jurusReady" :style="{ '--charge': hud?.meter ?? 0 }"
+          @pointerdown="pointer.jurusDown" @lostpointercapture="pointer.jurusLost"
+        ><GameIcon :name="mine.kind" /><span>{{ hud?.jurusReady ? 'Jurus!' : (hud?.meter ?? 0) + '%' }}</span><kbd>E</kbd></button>
       </div>
     </div>
 
-    <JurusCutin :side="hud?.cutinSide" :id="hud?.cutinId" :flash="state.flash" :calm="state.settings.reducedMotion" />
     <div id="round-banner" class="announce" :class="banner?.tone" role="status" :hidden="!banner">
       <div :key="banner?.key" class="announce-band">
         <strong>{{ banner?.title }}</strong>
@@ -122,20 +129,6 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
       </span>
       <span class="versus-mark">VS</span>
     </button>
-
-    <div class="touch-controls">
-      <div
-        id="joystick" ref="joystick" class="joystick" aria-label="Joystick sudut luncur dan senggol"
-        @pointerdown="pointer.stickDown" @pointermove="pointer.stickMove" @lostpointercapture="pointer.stickLost"
-      ><span ref="stick"></span></div>
-      <div class="touch-actions">
-        <button
-          id="touch-jurus" ref="jurus" class="touch-jurus" type="button" :aria-disabled="!hud?.jurusReady"
-          @pointerdown="pointer.jurusDown" @lostpointercapture="pointer.jurusLost"
-        >Jurus</button>
-        <button id="touch-boost" ref="boost" class="touch-boost" type="button" @pointerdown="pointer.boostDown" @lostpointercapture="pointer.boostLost">Dorong</button>
-      </div>
-    </div>
 
     <section id="pause-panel" class="screen-overlay" :hidden="!state.paused" aria-label="Permainan dijeda">
       <div class="overlay-card">

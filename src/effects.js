@@ -34,8 +34,20 @@ function polygon(points, mirror = 1) {
   return new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x * mirror, y)));
 }
 
-// Lambang di atas gear: pedang bersayap (Lincah), sepasang capit (Genta), sabit dan petir (Nadi).
+// Lambang di atas gear: pedang bersayap (Skyfang), mata bor (Vortex), sabit dan petir (Raijin).
 function emblemShapes(id) {
+  if (id === 'tyrex') {
+    const fang = [[0.08, 1.46], [1, 0.96], [3, 2.88], [2.25, 0.52], [0.08, -0.18]];
+    return [polygon(fang), polygon(fang, -1),
+      polygon([[-2.47, 0.25], [-1.25, -0.38], [-1.12, 0.08], [0, -0.6], [1.12, 0.08],
+        [1.25, -0.38], [2.47, 0.25], [1.57, -1], [0, -1.49], [-1.57, -1]])];
+  }
+  if (id === 'phoenix') {
+    const wing = [[0.48, 0.4], [1.26, 1.95], [3.5, 3], [2.25, 1.36], [3.21, 1.68],
+      [1.88, 0.55], [2.55, 0.66], [0.44, -0.22]];
+    return [polygon(wing), polygon(wing, -1),
+      polygon([[0, -1.4], [-0.43, 0.5], [-0.23, 1.9], [0.19, 2.52], [0.7, 1.97], [0.28, 1.9], [0.38, 0.48]])];
+  }
   if (id === 'lincah') {
     const wing = [[0.45, 0.1], [3, 1.7], [2.3, 0.75], [3.3, 0.6], [2.1, 0], [2.8, -0.5], [0.45, -0.5]];
     return [
@@ -44,9 +56,13 @@ function emblemShapes(id) {
     ];
   }
   if (id === 'genta') {
-    const claw = [[0.3, -0.8], [1.9, -0.4], [2.7, 0.8], [2.4, 2.2], [1.1, 3], [1.8, 1.9], [1.6, 1.1],
-      [0.9, 0.6], [1.2, 1.5], [0.4, 0.8]];
-    return [polygon(claw), polygon(claw, -1)];
+    const fin = [[1.55, -0.7], [2.35, 1.75], [2.6, 0.15], [2.05, -0.7]];
+    return [
+      polygon([[0, 3.2], [0.76, 1.48], [-0.52, 1.95]]),
+      polygon([[-0.63, 1.65], [0.9, 1.12], [1.18, 0.4], [-0.98, 0.9]]),
+      polygon([[-1.08, 0.56], [1.32, 0.04], [1.5, -0.74], [-1.5, -0.74]]),
+      polygon(fin), polygon(fin, -1),
+    ];
   }
   const arc = (cx, cy, radius, from, to) => Array.from({ length: 17 }, (_, i) => {
     const angle = THREE.MathUtils.degToRad(from + (to - from) * i / 16);

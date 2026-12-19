@@ -36,24 +36,22 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px 2px; background:
 .keys { display: inline-flex; gap: 4px; vertical-align: middle; }
 .identity { display: inline-block; padding: 0 7px; background: var(--fighter, var(--gold)); color: var(--ink); font: italic 900 1rem / 1.35 var(--headline); }
 
-/* Pelat miring: bentuk khas yang dipakai tombol dan papan di seluruh game. */
-.plate, .system-menu button, .text-button { position: relative; isolation: isolate; border: 0; background: none; font: italic 800 1.3rem / 1 var(--headline); text-transform: uppercase; }
-.plate::before, .system-menu button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--night); border: 3px solid var(--ink); box-shadow: 0 0 0 1px var(--line), 4px 5px 0 1px var(--ink); transform: skewX(-12deg); transition: background .12s; }
-.plate { min-height: 52px; padding: 12px 26px; }
-.plate:not(:disabled):hover::before, .system-menu button:hover::before { background: var(--line); }
-.plate:not(:disabled):active { translate: 3px 3px; }
-.primary { color: var(--ink); }
-.primary::before { background: var(--gold); box-shadow: 4px 5px 0 1px var(--ink); }
-.primary:not(:disabled):hover::before { background: #ffdb66; }
-.text-button { color: var(--muted); font-size: 1rem; min-height: 44px; padding: 8px 6px; }
+/* Tombol timbul: isi bergradasi, kilap di atas, dan bibir tebal di bawah yang amblas saat ditekan. */
+.plate, .system-menu button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 2px solid var(--ink); border-radius: 14px; background: linear-gradient(180deg, #4a52b8, #2a2f7a); box-shadow: inset 0 2px 0 #ffffff4d, 0 5px 0 var(--ink), 0 9px 14px #00000059; font: italic 800 1.3rem / 1 var(--headline); text-transform: uppercase; text-shadow: 0 2px 0 #0e103099; }
+.plate { min-height: 52px; padding: 10px 24px; }
+.plate:not(:disabled):hover, .system-menu button:hover { filter: brightness(1.15); }
+.plate:not(:disabled):active, .system-menu button:active { translate: 0 4px; box-shadow: inset 0 2px 0 #ffffff4d, 0 1px 0 var(--ink); }
+.primary { color: var(--ink); background: linear-gradient(180deg, #ffe36e, #ffb300); text-shadow: 0 1px 0 #ffffff80; }
+.text-button { border: 0; background: none; color: var(--muted); font: italic 800 1rem / 1 var(--headline); text-transform: uppercase; min-height: 44px; padding: 8px 6px; }
 .text-button:hover { color: var(--gold); }
 .text-button.danger { color: #ffb4a8; }
-.icon-button { width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid var(--ink); background: var(--night); box-shadow: 0 0 0 1px var(--line); font: italic 900 1.6rem / 1 var(--headline); }
-.icon-button:hover { background: var(--line); }
+.icon-button { width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; background: linear-gradient(180deg, #4a52b8, #2a2f7a); box-shadow: inset 0 2px 0 #ffffff4d, 0 4px 0 var(--ink); font: italic 900 1.6rem / 1 var(--headline); }
+.icon-button:hover { filter: brightness(1.15); }
+.game-icon { width: 1.2em; height: 1.2em; flex: 0 0 auto; }
 
 /* Menu utama: layar pilih gear. */
 .system-menu { position: fixed; z-index: 2; top: max(16px, env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right)); display: flex; gap: 14px; }
-.system-menu button { min-height: 44px; padding: 8px 16px; font-size: 1.05rem; }
+.system-menu button { min-height: 46px; padding: 8px 16px; font-size: 1.05rem; }
 .garage {
   position: relative;
   isolation: isolate;
@@ -82,22 +80,28 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px 2px; background:
 .segments { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; max-width: 170px; }
 .segments i { height: 11px; background: var(--ink); border: 1px solid var(--line); transform: skewX(-20deg); }
 .segments .full { background: var(--gear); border-color: var(--gear); }
-.gear-jurus { margin-top: 12px; font-size: .8rem; color: var(--muted); }
-.gear-jurus strong { display: block; color: var(--gold); font: italic 900 1.6rem / 1.1 var(--headline); text-transform: uppercase; }
+.element { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 8px; margin-bottom: 4px; border-radius: 999px; background: var(--gear); color: var(--ink); font: italic 900 1rem / 1.2 var(--headline); text-transform: uppercase; }
+.jurus-card { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin-top: 14px; padding: 10px 12px 14px; border: 2px solid var(--line); border-radius: 16px; background: linear-gradient(160deg, #1b1f52f2, #0e1030e6); }
+.jurus-card strong { display: block; color: var(--gold); font: italic 900 1.35rem / 1.1 var(--headline); text-transform: uppercase; }
+.jurus-card small { display: block; color: var(--muted); font-size: .72rem; line-height: 1.35; }
+.jurus-card .plate { grid-column: 1 / -1; min-height: 44px; font-size: 1.05rem; }
+.jurus-badge { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 3px solid var(--gear); background: var(--ink); color: var(--gear); font-size: 1.5rem; }
 .select-bar { grid-area: bar; display: flex; align-items: end; justify-content: space-between; gap: 24px; }
+.roster-block { min-width: 0; }
 .roster-block h2 { font: italic 800 1.15rem / 1 var(--headline); text-transform: uppercase; margin: 0 0 24px; }
 .roster { display: flex; gap: 14px; }
-.gear-card { position: relative; isolation: isolate; width: clamp(96px, 13vw, 172px); height: clamp(78px, 14vh, 112px); padding: 0; border: 0; background: none; transition: translate .14s ease-out; }
-.gear-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(160deg, var(--night) 45%, color-mix(in srgb, var(--gear) 60%, var(--night))); border: 3px solid var(--ink); box-shadow: 0 0 0 1px var(--line); transform: skewX(-9deg); }
+.gear-card { min-width: 0; position: relative; isolation: isolate; width: clamp(96px, 13vw, 172px); height: clamp(78px, 14vh, 112px); padding: 0; border: 0; background: none; transition: translate .14s ease-out; }
+.gear-card::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 16px; background: linear-gradient(170deg, var(--night) 30%, color-mix(in srgb, var(--gear) 70%, var(--night))); border: 3px solid var(--ink); box-shadow: inset 0 2px 0 #ffffff40, 0 0 0 2px var(--line), 0 8px 14px #00000066; }
+.card-element { position: absolute; top: 7px; right: 9px; color: var(--gear); font-size: 1rem; }
 .gear-card img { position: absolute; inset: -14% 0 14%; width: 100%; height: 100%; object-fit: contain; }
 .gear-card strong { position: absolute; left: 0; right: 0; bottom: 3px; font: italic 900 1.35rem / 1 var(--headline); text-transform: uppercase; text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink); }
 .gear-card:hover { translate: 0 -4px; }
 .gear-card[aria-pressed="true"] { translate: 0 -10px; }
-.gear-card[aria-pressed="true"]::before { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
+.gear-card[aria-pressed="true"]::before { box-shadow: inset 0 2px 0 #ffffff66, 0 0 0 4px var(--gold), 0 10px 18px #00000080; }
 .gear-card[aria-pressed="true"]::after { content: "P1"; position: absolute; top: -13px; left: 8px; padding: 0 7px; background: var(--gold); color: var(--ink); font: italic 900 1rem / 1.3 var(--headline); }
-.start { display: grid; justify-items: end; gap: 6px; }
-.play { font-weight: 900; font-size: clamp(2rem, 4vw, 3.2rem); min-height: 84px; padding: 14px clamp(28px, 4vw, 62px) 24px; }
-.play::after { content: ""; position: absolute; left: 14px; right: 18px; bottom: 9px; height: 8px; background: repeating-linear-gradient(-45deg, var(--ink) 0 8px, transparent 8px 16px); }
+.start { flex-shrink: 0; display: grid; justify-items: end; gap: 6px; }
+.play { position: relative; overflow: hidden; border-radius: 22px; font-weight: 900; font-size: clamp(2rem, 4vw, 3.2rem); min-height: 84px; padding: 14px clamp(28px, 4vw, 62px); box-shadow: inset 0 3px 0 #ffffffb3, 0 7px 0 #8a5600, 0 9px 0 var(--ink), 0 0 34px #ffc61a66; }
+.play::after { content: ""; position: absolute; top: 0; bottom: 0; width: 34%; left: -60%; background: linear-gradient(100deg, transparent, #ffffffb3, transparent); animation: shimmer 2.8s ease-in-out infinite; }
 .offline-status { position: absolute; right: max(24px, env(safe-area-inset-right)); top: calc(max(16px, env(safe-area-inset-top)) + 58px); display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .72rem; }
 .offline-status i { width: 7px; height: 7px; background: #8a8db5; transform: rotate(45deg); }
 .offline-status.ready i { background: var(--gold); }
@@ -105,6 +109,9 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px 2px; background:
 /* Duel. */
 .battle { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #333a8f, var(--ink) 72%); }
 .battle-canvas { position: absolute; inset: 0; }
+/* Di layar sentuh, menahan tombol tidak boleh memperbesar halaman, memilih teks, atau membuka menu. */
+.battle { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.battle img { -webkit-user-drag: none; }
 .hud { position: absolute; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: clamp(8px, 2vw, 22px); align-items: start; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); pointer-events: none; }
 .fighter { --fighter: var(--player); display: flex; align-items: stretch; min-width: 0; }
 .fighter-rival { --fighter: var(--rival); flex-direction: row-reverse; order: 3; }
@@ -124,39 +131,49 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px 2px; background:
 .round-label { padding: 0 14px; background: var(--gold); color: var(--ink); font: italic 900 1rem / 1.45 var(--headline); text-transform: uppercase; }
 .scoreboard time { min-width: 96px; padding: 0 12px 4px; background: var(--ink); text-align: center; font: italic 900 clamp(2.4rem, 5vw, 3.6rem) / 1 var(--headline); clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%); }
 .wall-warning { min-height: 1.2em; color: var(--gold); font: italic 900 1rem / 1.3 var(--headline); text-transform: uppercase; text-shadow: 2px 2px 0 var(--ink); white-space: nowrap; }
-.pause { position: absolute; right: 0; top: 76px; pointer-events: auto; }
-.gauges { position: absolute; left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: end; gap: 12px; pointer-events: none; }
-.gauge { width: min(330px, 40%); display: grid; gap: 8px; }
-.gauge-rival { width: min(240px, 30%); text-align: right; }
-.energy { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 2px 8px; font: italic 900 1.15rem / 1 var(--headline); text-transform: uppercase; text-shadow: 2px 2px 0 var(--ink); }
-.energy kbd { text-shadow: none; }
-.energy .meter { grid-column: 1 / -1; height: 13px; background: var(--ink); border: 2px solid var(--ink); box-shadow: 0 0 0 1px var(--line); transform: skewX(-20deg); overflow: hidden; }
-.energy .meter span { display: block; width: 100%; height: 100%; transform-origin: left; background: var(--player); }
-.jurus-meter .meter { height: 22px; }
-/* Sekat membagi gauge jurus menjadi sepuluh ruas. */
-.jurus-meter .meter { position: relative; }
-.jurus-meter .meter::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--ink) calc(10% - 2px) 10%); }
-.jurus-meter .meter span { background: #8f95d9; }
-.jurus-meter.ready { color: var(--gold); }
-.jurus-meter.ready .meter { box-shadow: 0 0 0 2px var(--text); animation: pulse .7s steps(2, jump-none) infinite; }
-.jurus-meter.ready .meter span { background: var(--gold); }
-.gauge-rival .energy .meter span { background: var(--rival); transform-origin: right; }
-.gauge-rival .energy { grid-template-columns: 1fr; }
-/* Cut-in jurus: garis kecepatan dan pita nama mengikuti gaya game acuan. */
+.pause { position: absolute; right: 0; top: 80px; pointer-events: auto; }
+.hud, .controls .joystick, .controls .action { transition: opacity .2s; }
+.hud.cinema { opacity: 0; }
+.rival-meter { display: block; height: 6px; margin-top: 4px; border-radius: 4px; background: var(--night); overflow: hidden; }
+.rival-meter > span { display: block; width: 100%; height: 100%; background: var(--rival); transform-origin: right; }
+.rival-meter.ready > span { background: var(--gold); animation: pulse .6s steps(2, jump-none) infinite; }
+.controls { position: absolute; z-index: 1; left: max(18px, env(safe-area-inset-left)); right: max(18px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; justify-content: flex-end; align-items: flex-end; pointer-events: none; }
+.actions { display: flex; align-items: flex-end; gap: 16px; }
+/* Tombol aksi bulat: cincin luar menunjukkan isi energi atau meter jurus. */
+.action { --ring: var(--player); position: relative; display: grid; place-content: center; justify-items: center; width: 88px; height: 88px; padding: 0; border: 0; border-radius: 50%; pointer-events: auto; touch-action: none; user-select: none; background: conic-gradient(var(--ring) calc(var(--charge) * 1%), #0e1030e6 0); box-shadow: 0 6px 16px #00000080; font: italic 900 1rem / 1 var(--headline); text-transform: uppercase; text-shadow: 0 2px 0 var(--ink); }
+.action::before { content: ""; position: absolute; inset: 7px; z-index: -1; border-radius: 50%; border: 2px solid var(--ink); background: radial-gradient(circle at 50% 28%, #5560d0, #1b1f52 70%); box-shadow: inset 0 3px 0 #ffffff40; }
+.action { isolation: isolate; }
+.action .game-icon { width: 30px; height: 30px; margin-bottom: 2px; }
+.action kbd { position: absolute; bottom: -6px; text-shadow: none; }
+.action:active { scale: .94; }
+.ultimate { --ring: #9ea4ff; width: 124px; height: 124px; font-size: 1.35rem; color: var(--muted); }
+.ultimate .game-icon { width: 52px; height: 52px; }
+.ultimate.ready { --ring: var(--gold); color: var(--ink); text-shadow: 0 1px 0 #ffffff80; animation: ready 1s ease-in-out infinite; }
+.ultimate.ready::before { background: radial-gradient(circle at 50% 28%, #fff3b0, #ffb300 70%); }
+.joystick { display: none; margin-right: auto; }
+/* Selama jurus layar milik adegannya. Saat lawan memanggil hanya tombol Dorong yang tersisa. */
+.cinema-player .action, .cinema-player .joystick, .cinema-rival .ultimate, .cinema-rival .joystick { opacity: 0; }
+.cinema-rival .boost { --ring: var(--gold); scale: 1.25; animation: ready .5s ease-in-out infinite; }
+
+/* Adegan jurus: bilah sinema, garis kecepatan di tepi, dan pita nama. */
 .jurus-cutin { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.speed-lines { position: absolute; inset: -12%; background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 3.4deg, #ffffff59 3.7deg 4.2deg, transparent 4.5deg 8.3deg); -webkit-mask-image: radial-gradient(closest-side, transparent 42%, #000 92%); mask-image: radial-gradient(closest-side, transparent 42%, #000 92%); animation: rush .18s steps(3) infinite; }
-.jurus-name { position: absolute; left: -4%; right: -4%; bottom: 10%; margin: 0; padding: 10px 8% 12px; background: var(--gear); color: #0d1116; transform: skewY(-3deg); animation: slash-in .22s ease-out both; }
-.rival .jurus-name { text-align: right; }
-.jurus-name span { display: block; font-size: .85rem; font-weight: 700; }
-.jurus-name strong { display: block; font-family: var(--headline); font-size: clamp(2rem, 7vw, 4.6rem); line-height: 1; }
-.jurus-cutin ~ .touch-controls { visibility: hidden; }
-.calm .speed-lines { display: none; }
-.calm .jurus-name { animation: none; }
+.speed-lines { position: absolute; inset: -12%; background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 3.4deg, #ffffff40 3.7deg 4.2deg, transparent 4.5deg 8.3deg); -webkit-mask-image: radial-gradient(closest-side, transparent 62%, #000 98%); mask-image: radial-gradient(closest-side, transparent 62%, #000 98%); animation: rush .18s steps(3) infinite; }
+.strike .speed-lines { -webkit-mask-image: radial-gradient(closest-side, transparent 45%, #000 90%); mask-image: radial-gradient(closest-side, transparent 45%, #000 90%); }
+.letterbox { position: absolute; inset: 0; border-block: 7vh solid #05061a; animation: bars .25s ease-out both; }
+.jurus-name { position: absolute; left: 0; bottom: 11vh; display: flex; align-items: center; gap: 14px; margin: 0; padding: 8px 56px 10px max(18px, env(safe-area-inset-left)); background: linear-gradient(90deg, var(--ink) 30%, color-mix(in srgb, var(--gear) 70%, transparent) 80%, transparent); animation: slash-in .26s ease-out both; }
+.jurus-name .jurus-badge { width: clamp(52px, 8vw, 84px); height: clamp(52px, 8vw, 84px); font-size: clamp(1.7rem, 4vw, 2.8rem); }
+.jurus-text > span { display: block; font: italic 800 clamp(1rem, 2.2vw, 1.5rem) / 1.1 var(--headline); text-transform: uppercase; }
+.jurus-text strong { display: block; font: italic 900 clamp(2rem, 6vw, 4.4rem) / 1 var(--headline); text-transform: uppercase; text-shadow: 3px 3px 0 var(--ink); white-space: nowrap; }
+.strike .jurus-name { opacity: 0; transition: opacity .2s; }
+.guard-hint { position: absolute; left: 50%; top: 12vh; translate: -50% 0; padding: 4px 22px 6px; border-radius: 999px; background: var(--gold); color: var(--ink); font: italic 900 clamp(1.2rem, 3vw, 2rem) / 1.2 var(--headline); text-transform: uppercase; white-space: nowrap; animation: pulse .4s steps(2, jump-none) infinite; }
+.calm .speed-lines, .calm .letterbox { display: none; }
 .flash { position: absolute; inset: 0; pointer-events: none; background: #fff; opacity: 0; animation: flash .34s ease-out; }
 @keyframes rush { to { transform: rotate(8.3deg); } }
-@keyframes slash-in { from { transform: translateX(-60%) skewY(-3deg); opacity: 0; } }
+@keyframes bars { from { border-block-width: 0; } }
+@keyframes slash-in { from { translate: -60% 0; opacity: 0; } }
 @keyframes flash { from { opacity: .75; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .speed-lines, .flash { display: none; } .jurus-name { animation: none; } }
+@keyframes ready { 50% { filter: brightness(1.25); box-shadow: 0 0 30px #ffc61acc; } }
+@keyframes shimmer { 55%, 100% { left: 130%; } }
 
 /* Teks pengumuman di tengah layar. */
 .announce { position: absolute; left: 0; right: 0; top: 46%; translate: 0 -50%; pointer-events: none; text-align: center; }
@@ -181,7 +198,6 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 5px 2px; background:
 .versus-mark { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: var(--gold); font: italic 900 clamp(4rem, 13vw, 10rem) / 1 var(--headline); text-shadow: 5px 5px 0 var(--ink), -3px -3px 0 var(--ink); animation: stamp .3s .26s cubic-bezier(.2, 1.4, .4, 1) both; }
 
 /* Jeda dan hasil. */
-.touch-controls { display: none; }
 .screen-overlay { position: absolute; inset: 0; z-index: 3; display: grid; place-items: safe center; padding: 16px; background: #0e1030d9; overflow-y: auto; }
 .overlay-card { width: min(100%, 400px); text-align: center; }
 .overlay-card h2 { font: italic 900 clamp(4rem, 10vw, 6.4rem) / 1 var(--headline); color: var(--gold); text-transform: uppercase; text-shadow: 4px 4px 0 var(--ink); }
@@ -233,37 +249,29 @@ select { background: var(--ink); color: var(--text); border: 1px solid var(--lin
 @keyframes from-right { from { translate: 100% 0; } }
 
 @media (pointer: coarse) {
-  .keys, .energy kbd { display: none; }
-  /* Di layar sentuh sudut bawah dipakai tombol, jadi gauge naik ke bawah papan nama. */
-  .gauges { top: calc(max(12px, env(safe-area-inset-top)) + 70px); bottom: auto; align-items: start; }
-  .gauge { width: min(220px, 26%); gap: 4px; }
-  .gauge-rival { width: min(160px, 20%); margin-right: 56px; }
-  .pause { top: 70px; }
-  .touch-controls { display: flex; justify-content: space-between; align-items: end; position: absolute; left: max(18px, env(safe-area-inset-left)); right: max(18px, env(safe-area-inset-right)); bottom: max(13px, env(safe-area-inset-bottom)); pointer-events: none; }
-  .joystick, .touch-boost, .touch-jurus { pointer-events: auto; touch-action: none; user-select: none; }
-  .touch-actions { display: flex; align-items: end; gap: 14px; }
-  .touch-boost, .touch-jurus { padding: 2px; border: 4px solid var(--ink); border-radius: 50%; font: italic 900 1.2rem / 1 var(--headline); text-transform: uppercase; color: var(--ink); }
-  .touch-boost { width: 84px; height: 84px; background: var(--player); }
-  .touch-jurus { width: 68px; height: 68px; background: var(--gold); }
-  .touch-jurus[aria-disabled='true'] { background: var(--line); color: var(--text); }
-  .touch-boost:active { background: var(--text); }
-  .joystick { width: 104px; height: 104px; border: 3px solid var(--muted); background: #0e1030b0; border-radius: 50%; display: grid; place-items: center; }
-  .joystick span { width: 44px; height: 44px; border-radius: 50%; background: var(--text); border: 6px solid var(--line); pointer-events: none; }
+  .keys, .action kbd { display: none; }
+  .joystick { pointer-events: auto; touch-action: none; user-select: none; width: 112px; height: 112px; border: 3px solid var(--muted); background: #0e1030b0; border-radius: 50%; display: grid; place-items: center; }
+  .joystick span { width: 46px; height: 46px; border-radius: 50%; background: var(--text); border: 6px solid var(--line); pointer-events: none; }
 }
 @media (max-aspect-ratio: 1/1) {
   .garage { grid-template: "logo" auto "." 1fr "info" auto "bar" auto / minmax(0, 1fr); padding-inline: 16px; overflow-y: auto; }
   .garage::before { left: 50%; top: 34%; }
   .logo { margin-top: 54px; font-size: clamp(2.6rem, 13vw, 4.4rem); }
   .gear-info { max-width: none; align-self: end; }
-  .gear-jurus { display: none; }
   .gear-name { font-size: 2.6rem; }
+  .jurus-card { margin-top: 8px; padding: 0; border: 0; background: none; }
+  .jurus-card .jurus-badge, .jurus-card p { display: none; }
+  .element { display: none; }
   .select-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .roster { justify-content: space-between; gap: 12px; padding-inline: 6px; }
-  .gear-card { flex: 1; width: auto; height: 92px; }
+  .roster { justify-content: space-between; gap: clamp(6px, 2vw, 12px); padding-inline: 2px; }
+  .gear-card { flex: 1; width: auto; height: clamp(70px, 20vw, 92px); }
+  .gear-card strong { font-size: clamp(.82rem, 4vw, 1.35rem); }
+  .card-element { right: 5px; top: 4px; font-size: .8rem; }
   .start { justify-items: stretch; }
   .play { min-height: 70px; font-size: 2.1rem; }
   .offline-status { top: calc(max(16px, env(safe-area-inset-top)) + 56px); right: 16px; }
-  .system-menu { right: 16px; gap: 12px; }
+  .system-menu { right: 16px; gap: 10px; }
+  .system-menu button { padding-inline: 10px; font-size: .95rem; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .garage { padding-block: 8px; gap: 2px 14px; }
@@ -271,7 +279,6 @@ select { background: var(--ink); color: var(--text); border: 1px solid var(--lin
   .gear-name { font-size: 2rem; }
   .gear-type { font-size: 1.05rem; margin-bottom: 6px; }
   .telemetry { gap: 3px; font-size: .7rem; }
-  .gear-jurus { display: none; }
   .roster-block h2 { display: none; }
   .gear-card { width: clamp(84px, 14vw, 120px); height: 66px; }
   .gear-card strong { font-size: 1.05rem; }
@@ -283,18 +290,52 @@ select { background: var(--ink); color: var(--text); border: 1px solid var(--lin
   .nameplate { padding: 2px 14px 5px; }
   .scoreboard time { font-size: 2rem; }
   .pause { top: 56px; }
-  .gauges { top: calc(max(6px, env(safe-area-inset-top)) + 54px); }
   .announce strong, .announce.count strong { font-size: 3.2rem; }
   .announce.count { top: 33%; }
   .versus-side img { max-height: 40vh; }
   .versus-side strong { font-size: 2.4rem; }
-  .touch-controls { bottom: max(7px, env(safe-area-inset-bottom)); }
-  .joystick { width: 84px; height: 84px; }
+  .controls { bottom: max(9px, env(safe-area-inset-bottom)); }
+  .joystick { width: 88px; height: 88px; }
   .joystick span { width: 36px; height: 36px; }
-  .touch-boost { width: 70px; height: 70px; }
-  .touch-jurus { width: 58px; height: 58px; }
+  .action { width: 66px; height: 66px; font-size: .8rem; }
+  .ultimate { width: 90px; height: 90px; font-size: 1rem; }
+  .action .game-icon { width: 22px; height: 22px; }
+  .ultimate .game-icon { width: 36px; height: 36px; }
+  .jurus-card { grid-template-columns: 1fr; margin-top: 6px; padding: 0; border: 0; background: none; }
+  .jurus-card .jurus-badge, .jurus-card p { display: none; }
+  .jurus-card .plate { justify-self: start; }
+  .element { display: none; }
+  .jurus-name { bottom: 9vh; }
   .result-gear { max-height: 24vh; }
   .result-screen h2 { font-size: 4rem; }
+}
+@media (orientation: landscape) and (max-width: 850px) {
+  .select-bar { gap: 14px; }
+  .roster { gap: 8px; }
+  .gear-card strong { font-size: clamp(.8rem, 2.35vw, 1.05rem); }
+  .play { padding-inline: 2.7vw; font-size: clamp(1.3rem, 4vw, 1.9rem); }
+  .card-element { right: 5px; top: 4px; font-size: .8rem; }
+}
+@media (max-width: 380px) {
+  .system-menu { gap: 6px; inset-inline: 10px; }
+  .system-menu button { flex: 1 0 auto; gap: 4px; padding-inline: 4px; font-size: .9rem; }
+  .offline-status { font-size: .65rem; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 739px) {
+  .garage { padding-block: 9px 15px; gap: 4px; }
+  .logo { font-size: min(2rem, 8.5vw); margin-top: 55px; }
+  .logo span { display: inline; }
+  .logo span + span { margin-left: 0; }
+  .gear-name { font-size: 1.85rem; }
+  .gear-type { margin-bottom: 3px; font-size: 1rem; }
+  .telemetry { gap: 2px; font-size: .7rem; }
+  .roster-block h2 { margin-bottom: 17px; font-size: 1rem; }
+  .gear-card { height: 62px; }
+  /* Label P1 tidak boleh menutupi judul di atasnya pada layar pendek. */
+  .gear-card[aria-pressed="true"] { translate: 0 -5px; }
+  .gear-card[aria-pressed="true"]::after { top: -10px; }
+  .select-bar { gap: 10px; }
+  .play { min-height: 54px; font-size: 1.7rem; padding-block: 4px; }
 }
 @media (max-width: 600px) {
   .nameplate { padding-inline: 8px; }
@@ -304,5 +345,5 @@ select { background: var(--ink); color: var(--text); border: 1px solid var(--lin
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
-  .flash, .speed-lines { display: none; }
+  .flash, .speed-lines, .letterbox { display: none; }
 }

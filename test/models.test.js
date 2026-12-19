@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Box3, Group, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
-import { gears } from '../src/config.js';
-import { spinNodes } from '../src/renderer.js';
+import { gearIds, gears } from '../src/config.js';
+import { sawNodes, spinNodes } from '../src/renderer.js';
 
 const modelPath = id => new URL('../public/models/' + id + '.glb', import.meta.url);
 
@@ -14,6 +14,7 @@ async function glbInfo(path) {
   const names = [];
   const box = new Box3();
   const pods = [];
+  const places = {};
   const walk = (index, parent) => {
     const node = json.nodes[index];
     names.push(node.name);
@@ -25,6 +26,7 @@ async function glbInfo(path) {
         new Vector3(...node.scale ?? [1, 1, 1]),
       );
     const world = parent.clone().multiply(local);
+    places[node.name] = new Vector3().setFromMatrixPosition(world);
     const own = new Box3();
     for (const primitive of json.meshes[node.mesh]?.primitives ?? []) {
       const { min, max } = json.accessors[primitive.attributes.POSITION];
@@ -35,10 +37,10 @@ async function glbInfo(path) {
     for (const child of node.children ?? []) walk(child, world);
   };
   for (const index of json.scenes[json.scene ?? 0].nodes) walk(index, new Matrix4());
-  return { names, pods, min: box.min, max: box.max };
+  return { names, pods, places, min: box.min, max: box.max };
 }
 
-for (const id of ['lincah', 'genta', 'nadi']) {
+for (const id of gearIds) {
   test(id + ' model matches its collider and has spinning pods', async () => {
     const { names, min, max } = await glbInfo(modelPath(id));
     const spec = gears[id];
@@ -58,6 +60,43 @@ for (const id of ['lincah', 'genta', 'nadi']) {
   });
 }
 
+test('the mantis carries two flat saws that turn around the upright axis', async () => {
+  const { names } = await glbInfo(modelPath('mantis'));
+  assert.deepEqual(names.filter(name => name.startsWith('saw_')).sort(), ['saw_left', 'saw_right']);
+  const model = new Group();
+  for (const name of ['spin_left', 'saw_left', 'Molded armor']) {
+    const node = new Object3D();
+    node.name = name;
+    model.add(node);
+  }
+  assert.deepEqual(sawNodes(model).map(node => node.name), ['saw_left']);
+});
+
+const weapons = {
+  lincah: ['thrust_sword'],
+  genta: ['drill_left', 'drill_main', 'drill_right'],
+  nadi: ['snap_left', 'snap_right', 'thrust_lance'],
+  phoenix: ['snap_left', 'snap_right', 'thrust_lance'],
+  tyrex: ['snap_left', 'snap_right'],
+  mantis: ['snap_left', 'snap_right'],
+};
+
+for (const id of gearIds) {
+  test(id + ' model keeps its weapons as separate movable parts', async () => {
+    const { names, places } = await glbInfo(modelPath(id));
+    assert.deepEqual(names.filter(name => /^(thrust|drill|snap)_/.test(name)).sort(), weapons[id]);
+    // Engsel capit dan sumbu bor harus berada di tempatnya, bukan di tengah badan gear.
+    for (const name of weapons[id]) {
+      if (name.startsWith('thrust_')) continue;
+      const { x, z } = places[name];
+      if (name.endsWith('left')) assert.ok(x < -0.15, name + ' x ' + x);
+      else if (name.endsWith('right')) assert.ok(x > 0.15, name + ' x ' + x);
+      else assert.ok(Math.abs(x) < 0.01, name + ' x ' + x);
+      assert.ok(z > 0.7, name + ' pivot z ' + z);
+    }
+  });
+}
+
 test('the arena model is an oval that fits the simulated ring', async () => {
   const { min, max } = await glbInfo(modelPath('arena'));
   for (const x of [max.x, -min.x]) assert.ok(x >= 11.3 && x <= 12.5, 'half length ' + x);
@@ -65,7 +104,7 @@ test('the arena model is an oval that fits the simulated ring', async () => {
 });
 
 test('core models stay well under the download budget', async () => {
-  const sizes = await Promise.all(['lincah', 'genta', 'nadi', 'arena'].map(async id => (await readFile(modelPath(id))).length));
+  const sizes = await Promise.all([...gearIds, 'arena'].map(async id => (await readFile(modelPath(id))).length));
   assert.ok(sizes.reduce((sum, size) => sum + size) < 6 * 1024 * 1024);
 });
 
