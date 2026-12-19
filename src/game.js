@@ -1,10 +1,10 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { AUTO, gears, RIVAL_LAUNCH, ROUND_SECONDS, STEP } from './config.js';
-import { bounceOffWall, matchResult, ringWall, roundResult } from './rules.js';
+import { AUTO, CLASH, EJECT, gears, JURUS, RIVAL_LAUNCH, ROUND_SECONDS, STEP } from './config.js';
+import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringWall, roundResult } from './rules.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const wrapAngle = value => Math.atan2(Math.sin(value), Math.cos(value));
-const blankInput = { steer: 0, boost: false };
+const blankInput = { steer: 0, boost: false, special: false };
 let ready;
 
 export function initPhysics() {
@@ -31,7 +31,8 @@ function createCar(world, id, x, z, yaw, launch = 0) {
     body,
   );
   const car = { id, spec, body, collider, yaw: yaw + launch, baseYaw: yaw, launch, hp: 100, energy: 100, recharge: 0,
-    boostTime: 0, lastBoost: false, speed: 0, out: false, hit: 0, fall: 0 };
+    boostTime: 0, lastBoost: false, speed: 0, out: false, hit: 0, fall: 0,
+    meter: 0, jurusTime: 0, lastSpecial: false, launched: 0, flingX: 0, flingZ: 0 };
   rotate(car);
   return car;
 }
@@ -40,9 +41,27 @@ function rotate(car) {
   car.body.setRotation({ x: 0, y: Math.sin(car.yaw / 2), z: 0, w: Math.cos(car.yaw / 2) }, true);
 }
 
-function driveCar(car, { steer, boost }, target, onEvent) {
+function driveCar(car, { steer, boost, special }, target, onEvent) {
   const { body, spec } = car;
   const velocity = body.linvel();
+  car.recharge = Math.max(0, car.recharge - STEP);
+  car.boostTime = Math.max(0, car.boostTime - STEP);
+  car.hit = Math.max(0, car.hit - STEP);
+  car.jurusTime = Math.max(0, car.jurusTime - STEP);
+  car.launched = Math.max(0, car.launched - STEP);
+  if (!car.recharge) car.energy = Math.min(100, car.energy + 28 * STEP);
+  if (special && !car.lastSpecial && car.meter >= 100) {
+    car.meter = 0;
+    car.jurusTime = JURUS.seconds;
+    onEvent('jurus', car);
+  }
+  car.lastSpecial = Boolean(special);
+  // Selama melayang akibat hantaman, gear tidak bisa mengemudi atau mengerem ke samping.
+  if (car.launched > 0) {
+    car.lastBoost = boost;
+    return { x: velocity.x, y: 0, z: velocity.z };
+  }
+
   const here = body.translation();
   const toTarget = wrapAngle(Math.atan2(target.x - here.x, target.z - here.z) - car.yaw);
   const homing = clamp(toTarget, -AUTO.homing * STEP, AUTO.homing * STEP);
@@ -54,9 +73,6 @@ function driveCar(car, { steer, boost }, target, onEvent) {
   let forward = velocity.x * x + velocity.z * z;
   let side = velocity.x * z - velocity.z * x;
 
-  car.recharge = Math.max(0, car.recharge - STEP);
-  car.boostTime = Math.max(0, car.boostTime - STEP);
-  car.hit = Math.max(0, car.hit - STEP);
   if (boost && !car.lastBoost && car.energy >= 38 && car.boostTime <= 0) {
     car.energy -= 38;
     car.recharge = 0.9;
@@ -65,7 +81,6 @@ function driveCar(car, { steer, boost }, target, onEvent) {
     onEvent('boost', car);
   }
   car.lastBoost = boost;
-  if (!car.recharge) car.energy = Math.min(100, car.energy + 28 * STEP);
 
   forward += spec.acceleration * STEP;
   const topSpeed = spec.speed + spec.boost * (car.boostTime / 0.42);
@@ -83,6 +98,12 @@ function containCar(car, onEvent) {
   if (!wall) return;
   const velocity = car.body.linvel();
   const outward = velocity.x * wall.nx + velocity.z * wall.nz;
+  if (isEjected(outward, car.launched)) {
+    car.out = true;
+    car.flingX = wall.nx;
+    car.flingZ = wall.nz;
+    return;
+  }
   if (outward > 0) {
     const next = bounceOffWall(velocity, wall);
     car.body.setLinvel({ x: next.x, y: 0, z: next.z }, true);
@@ -109,7 +130,11 @@ function rivalInput(ai, player, time) {
   const dz = p.z - a.z;
   const facing = Math.abs(wrapAngle(Math.atan2(dx, dz) - ai.yaw));
   const gap = Math.hypot(dx, dz) - ai.spec.front - player.spec.front;
-  return { steer: 0, boost: facing < 0.3 && gap > 0 && gap < 3.5 && Math.sin(time * 2.4) > 0.15 };
+  return {
+    steer: 0,
+    boost: facing < 0.3 && gap > 0 && gap < 3.5 && Math.sin(time * 2.4) > 0.15,
+    special: ai.meter >= 100 && gap < 3,
+  };
 }
 
 export class Duel {
@@ -227,25 +252,39 @@ export class Duel {
     });
     if (!contact) return;
 
-    const impact = (approach - 2.6) * 3.05;
+    const impact = (approach - 2.6) * CLASH.damage;
+    // Siapa yang lebih kencang menyeruduk: penyerang memberi dampak lebih besar daripada yang diterima.
+    const pushA = Math.max(0, a.x * dx + a.z * dz);
+    const pushB = Math.max(0, -(b.x * dx + b.z * dz));
     const sides = [
-      [this.player, this.rival, dx, dz],
-      [this.rival, this.player, -dx, -dz],
+      [this.player, this.rival, dx, dz, pushB / (pushA + pushB)],
+      [this.rival, this.player, -dx, -dz, pushA / (pushA + pushB)],
     ];
-    for (const [car, opponent, x, z] of sides) {
+    for (const [car, opponent, x, z, share] of sides) {
+      const charge = clamp(share * 2, 0.5, 1.5);
       const facing = Math.sin(car.yaw) * x + Math.cos(car.yaw) * z;
       const exposed = facing > 0.58 ? 0.65 : facing < -0.55 ? 1.12 : 1;
-      const strength = opponent.spec.mass / car.spec.mass;
-      car.hp = Math.max(0, car.hp - Math.min(42, impact * strength * exposed));
+      const strength = (opponent.spec.mass / car.spec.mass) ** CLASH.massPower;
+      const jurus = opponent.jurusTime > 0;
+      car.hp = Math.max(0, car.hp - Math.min(CLASH.cap, impact) * strength * exposed * charge * (jurus ? JURUS.damage : 1));
       car.hit = 0.28;
+      car.meter = Math.min(100, car.meter + meterGain(impact));
+      // Minimal 3 supaya dua gear selalu terpisah, tidak saling dorong di tempat.
+      const knock = Math.max(3, knockbackSpeed(approach, strength * charge, jurus));
+      car.body.setLinvel({ x: -x * knock, y: 0, z: -z * knock }, true);
+      car.launched = EJECT.window;
     }
+    // Jurus habis begitu mengenai lawan.
+    this.player.jurusTime = 0;
+    this.rival.jurusTime = 0;
     this.hitCooldown = 0.43;
     this.onEvent('impact', { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, strength: Math.min(1, impact / 25) });
   }
 
   get view() {
     const car = item => ({ ...item.body.translation(), id: item.id, yaw: item.yaw, hp: item.hp,
-      energy: item.energy, boostTime: item.boostTime, hit: item.hit, fall: item.fall });
+      energy: item.energy, boostTime: item.boostTime, hit: item.hit, fall: item.fall,
+      meter: item.meter, jurusTime: item.jurusTime, flingX: item.flingX, flingZ: item.flingZ });
     return {
       player: car(this.player), rival: car(this.rival),
       countdown: Math.max(1, Math.ceil(this.countdown - 0.00001)),

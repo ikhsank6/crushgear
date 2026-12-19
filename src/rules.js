@@ -1,4 +1,4 @@
-import { RING } from './config.js';
+import { CLASH, EJECT, JURUS, RING } from './config.js';
 
 // Titik terdalam (empat sudut dan moncong) yang menembus dinding, beserta normal ke luarnya.
 export function ringWall({ x, z }, yaw, { halfWidth, rear, front }) {
@@ -22,6 +22,15 @@ export function bounceOffWall({ x, z }, { nx, nz }, restitution = 0.55) {
   const change = (1 + restitution) * outward;
   return { x: x - change * nx, z: z - change * nz };
 }
+
+export const meterGain = impact => Math.min(40, 14 + impact);
+
+export function knockbackSpeed(approach, massRatio, jurus) {
+  const speed = (approach - 2.6) * CLASH.knock * massRatio * (jurus ? JURUS.knock : 1);
+  return Math.max(0, Math.min(16, speed));
+}
+
+export const isEjected = (outwardSpeed, launched) => launched > 0 && outwardSpeed >= EJECT.speed;
 
 export function roundResult(player, rival, remaining) {
   if (player.out || player.hp <= 0) {

@@ -11,7 +11,7 @@ import { createResultSaver } from '../results.js';
 import { clearData, defaults, listMatches, readSettings, saveMatch, saveSettings } from '../storage.js';
 
 export const outcomes = { win: 'Menang', loss: 'Kalah', draw: 'Seri' };
-const heldCodes = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space']);
+const heldCodes = new Set(['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE']);
 
 export function useGame() {
   const state = reactive({
@@ -37,7 +37,7 @@ export function useGame() {
 
   const sound = new Sound();
   const keys = new Set();
-  const touch = { pointer: null, boostPointer: null, x: 0, y: 0 };
+  const touch = { pointer: null, boostPointer: null, specialPointer: null, x: 0, y: 0 };
   const saver = createResultSaver(saveMatch, error => console.warn('Penyimpanan hasil belum berhasil.', error));
   const slots = {};
   const controls = {};
@@ -74,7 +74,7 @@ export function useGame() {
     const { joystick, boost } = controls;
     if (touch.pointer !== null && joystick.hasPointerCapture(touch.pointer)) joystick.releasePointerCapture(touch.pointer);
     if (touch.boostPointer !== null && boost.hasPointerCapture(touch.boostPointer)) boost.releasePointerCapture(touch.boostPointer);
-    Object.assign(touch, { pointer: null, boostPointer: null, x: 0, y: 0 });
+    Object.assign(touch, { pointer: null, boostPointer: null, specialPointer: null, x: 0, y: 0 });
     if (controls.stick) controls.stick.style.transform = '';
   }
 

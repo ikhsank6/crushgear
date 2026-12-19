@@ -22,6 +22,7 @@ export class Sound {
       impact: [147, 38, 0.16, 'triangle', 0.23],
       round: [380, 575, 0.31, 'triangle', 0.15],
       wall: [210, 60, 0.12, 'square', 0.08],
+      jurus: [260, 1040, 0.42, 'sawtooth', 0.16],
     };
     if (kind === 'impact') {
       if (time - this.lastImpact < 0.12) return;

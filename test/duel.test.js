@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { Sound } from '../src/audio.js';
-import { gearIds, STEP } from '../src/config.js';
+import { CLASH, EJECT, gearIds, STEP } from '../src/config.js';
 import { Duel, initPhysics } from '../src/game.js';
-import { bounceOffWall, matchResult, ringWall, roundResult } from '../src/rules.js';
+import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringWall, roundResult } from '../src/rules.js';
 
 before(initPhysics);
 
@@ -88,7 +88,8 @@ test('a gear drives forward without any input', t => {
   t.after(() => duel.free());
   run(duel, 180);
   const start = duel.view.player.x;
-  run(duel, 30);
+  // 24 frame: sebelum kedua gear sempat bertemu dan terpental balik.
+  run(duel, 24);
   assert.ok(Math.abs(duel.view.player.x - start) > 2);
 });
 
@@ -133,4 +134,73 @@ test('gears stay inside the ring for a whole match', t => {
       assert.ok((ringWall(position, car.yaw, car.spec)?.depth ?? 0) < 0.5);
     }
   }
+});
+
+test('knockback, meter and ejection thresholds', () => {
+  assert.ok(Math.abs(knockbackSpeed(14, 1, false) - 11.4 * CLASH.knock) < 0.001);
+  assert.equal(knockbackSpeed(2.6, 1, false), 0);
+  assert.equal(knockbackSpeed(30, 1, true), 16);
+  assert.equal(meterGain(10), 24);
+  assert.equal(meterGain(100), 40);
+  assert.equal(isEjected(EJECT.speed, 0.1), true);
+  assert.equal(isEjected(EJECT.speed - 0.1, 0.1), false);
+  assert.equal(isEjected(EJECT.speed + 4, 0), false);
+});
+
+test('holding the jurus button fires it once, even across a pause in frames', t => {
+  const events = [];
+  const duel = new Duel('lincah', 'genta', kind => events.push(kind));
+  t.after(() => duel.free());
+  run(duel, 180);
+  const special = { steer: 0, boost: false, special: true };
+  run(duel, 1, special);
+  assert.equal(events.includes('jurus'), false, 'fired with an empty meter');
+  run(duel, 1);
+  duel.player.meter = 100;
+  run(duel, 3, special);
+  assert.equal(events.filter(kind => kind === 'jurus').length, 1);
+  assert.equal(duel.player.meter, 0);
+  duel.player.meter = 100;
+  run(duel, 3, special);
+  assert.equal(events.filter(kind => kind === 'jurus').length, 1, 'held button fired again');
+});
+
+test('a hard hit into the wall throws the gear out of the ring', t => {
+  const duel = new Duel('lincah', 'genta', () => {});
+  t.after(() => duel.free());
+  run(duel, 180);
+  duel.player.body.setTranslation({ x: -8, y: 0.35, z: 0 }, true);
+  duel.rival.body.setTranslation({ x: 0, y: 0.35, z: 4.8 }, true);
+  duel.rival.yaw = 0;
+  duel.rival.body.setLinvel({ x: 0, y: 0, z: EJECT.speed + 2 }, true);
+  duel.rival.launched = 0.35;
+  run(duel, 1);
+  assert.deepEqual(duel.rounds[0], { winner: 'player', reason: 'ringout' });
+  assert.ok(duel.view.rival.flingZ > 0.9);
+});
+
+test('driving into the wall alone never throws a gear out', t => {
+  const duel = new Duel('lincah', 'genta', () => {});
+  t.after(() => duel.free());
+  run(duel, 180);
+  duel.rival.body.setTranslation({ x: 0, y: 0.35, z: 4.8 }, true);
+  duel.rival.yaw = 0;
+  duel.rival.body.setLinvel({ x: 0, y: 0, z: 12 }, true);
+  run(duel, 1);
+  assert.equal(duel.rounds.length, 0);
+});
+
+test('the gear charging harder into a clash takes less damage', t => {
+  const duel = new Duel('nadi', 'nadi', () => {});
+  t.after(() => duel.free());
+  run(duel, 180);
+  duel.player.body.setTranslation({ x: -2.05, y: 0.35, z: 0 }, true);
+  duel.rival.body.setTranslation({ x: 2.05, y: 0.35, z: 0 }, true);
+  duel.player.yaw = Math.PI / 2;
+  duel.rival.yaw = -Math.PI / 2;
+  duel.player.body.setLinvel({ x: 7, y: 0, z: 0 }, true);
+  duel.rival.body.setLinvel({ x: -1, y: 0, z: 0 }, true);
+  run(duel, 1);
+  assert.ok(duel.rival.hp < 100, 'no clash happened');
+  assert.ok(100 - duel.player.hp < (100 - duel.rival.hp) * 0.7, duel.player.hp + ' vs ' + duel.rival.hp);
 });
