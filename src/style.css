@@ -215,6 +215,21 @@ h1 span { color: var(--lime); }
   font: 700 1.3rem / 1 var(--headline);
 }
 .icon-button:hover { background: #3b4650; }
+/* Cut-in jurus: garis kecepatan dan pita nama mengikuti gaya game acuan. */
+.jurus-cutin { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.speed-lines { position: absolute; inset: -12%; background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 3.4deg, #ffffff59 3.7deg 4.2deg, transparent 4.5deg 8.3deg); -webkit-mask-image: radial-gradient(closest-side, transparent 42%, #000 92%); mask-image: radial-gradient(closest-side, transparent 42%, #000 92%); animation: rush .18s steps(3) infinite; }
+.jurus-name { position: absolute; left: -4%; right: -4%; bottom: 10%; margin: 0; padding: 10px 8% 12px; background: var(--gear); color: #0d1116; transform: skewY(-3deg); animation: slash-in .22s ease-out both; }
+.rival .jurus-name { text-align: right; }
+.jurus-name span { display: block; font-size: .85rem; font-weight: 700; }
+.jurus-name strong { display: block; font-family: var(--headline); font-size: clamp(2rem, 7vw, 4.6rem); line-height: 1; }
+.jurus-cutin ~ .keyboard-hint { visibility: hidden; }
+.calm .speed-lines { display: none; }
+.calm .jurus-name { animation: none; }
+.flash { position: absolute; inset: 0; pointer-events: none; background: #fff; opacity: 0; animation: flash .34s ease-out; }
+@keyframes rush { to { transform: rotate(8.3deg); } }
+@keyframes slash-in { from { transform: translateX(-60%) skewY(-3deg); opacity: 0; } }
+@keyframes flash { from { opacity: .75; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .speed-lines, .flash { display: none; } .jurus-name { animation: none; } }
 .keyboard-hint { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 20px; white-space: nowrap; color: #bbcad1; font-size: .78rem; padding: 9px 13px; background: #191f27eb; border: 1px solid #42505a; }
 kbd { display: inline-block; padding: 1px 5px 2px; background: #26303a; border: 1px solid #52616b; border-radius: 2px; font: 650 .75rem / 1.25 "Space Grotesk Variable", monospace; color: #e2e8eb; }
 .round-banner { position: absolute; left: 50%; top: 49%; transform: translate(-50%, -50%); background: #131a20ed; padding: 9px 25px 13px; text-align: center; border: 1px solid #879954; border-left: 4px solid var(--lime); pointer-events: none; min-width: 150px; }

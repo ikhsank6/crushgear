@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { Sound } from '../src/audio.js';
-import { CLASH, EJECT, gearIds, PRESSURE, STEP } from '../src/config.js';
+import { CLASH, EJECT, gearIds, gears, JURUS, PRESSURE, STEP } from '../src/config.js';
 import { Duel, initPhysics } from '../src/game.js';
 import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringPressure, ringWall, roundResult } from '../src/rules.js';
 
@@ -56,7 +56,7 @@ test('rounds end by ring-out even when nobody touches the controls', t => {
     for (const rival of gearIds.filter(id => id !== player)) {
       const duel = new Duel(player, rival, () => {});
       t.after(() => duel.free());
-      run(duel, 9250);
+      run(duel, 12000);
       reasons.push(...duel.rounds.map(round => round.reason));
     }
   }
@@ -94,7 +94,7 @@ test('a live duel can play through every round and produces one finish event', t
   const events = [];
   const duel = new Duel('nadi', 'lincah', event => events.push(event));
   t.after(() => duel.free());
-  for (let frame = 0; frame < 9250; frame++) duel.tick(STEP);
+  for (let frame = 0; frame < 12000; frame++) duel.tick(STEP);
   assert.equal(duel.view.phase, 'finished');
   assert.equal(duel.view.score.finished, true);
   assert.equal(events.filter(event => event === 'finish').length, 1);
@@ -148,7 +148,7 @@ for (const player of gearIds) {
 test('gears stay inside the ring for a whole match', t => {
   const duel = new Duel('genta', 'lincah', () => {});
   t.after(() => duel.free());
-  for (let frame = 0; frame < 9250; frame++) {
+  for (let frame = 0; frame < 12000; frame++) {
     duel.tick(STEP, { steer: 1, boost: frame % 120 === 0 });
     if (duel.view.phase !== 'live') continue;
     for (const car of [duel.player, duel.rival]) {
@@ -164,7 +164,7 @@ test('knockback, meter and ejection thresholds', () => {
   assert.ok(Math.abs(knockbackSpeed(14, 1, false) - 11.4 * CLASH.knock) < 0.001);
   assert.equal(knockbackSpeed(2.6, 1, false), 0);
   assert.equal(knockbackSpeed(30, 1, true), 16);
-  assert.equal(meterGain(10), 24);
+  assert.equal(meterGain(10), CLASH.meter + 10);
   assert.equal(meterGain(100), 40);
   assert.equal(isEjected(EJECT.speed, 0.1), true);
   assert.equal(isEjected(EJECT.speed - 0.1, 0.1), false);
@@ -185,7 +185,7 @@ test('holding the jurus button fires it once, even across a pause in frames', t 
   assert.equal(events.filter(kind => kind === 'jurus').length, 1);
   assert.equal(duel.player.meter, 0);
   duel.player.meter = 100;
-  run(duel, 3, special);
+  run(duel, 120, special);
   assert.equal(events.filter(kind => kind === 'jurus').length, 1, 'held button fired again');
 });
 
@@ -228,4 +228,52 @@ test('the gear charging harder into a clash is thrown back less', t => {
   const speed = car => Math.hypot(car.body.linvel().x, car.body.linvel().z);
   assert.ok(duel.rival.meter > 0, 'no clash happened');
   assert.ok(speed(duel.player) < speed(duel.rival) * 0.7, speed(duel.player) + ' vs ' + speed(duel.rival));
+});
+
+const special = { steer: 0, boost: false, special: true };
+const place = (car, x, z, yaw) => {
+  car.body.setTranslation({ x, y: 0.35, z }, true);
+  car.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  car.yaw = yaw;
+};
+
+test('every gear has its own jurus name', () => {
+  assert.equal(new Set(gearIds.map(id => gears[id].jurus)).size, gearIds.length);
+});
+
+test('a jurus freezes the duel for its cut-in, then charges at the opponent', t => {
+  const events = [];
+  const duel = new Duel('lincah', 'genta', (kind, data) => events.push([kind, data]));
+  t.after(() => duel.free());
+  run(duel, 180);
+  place(duel.player, -6, 0, 0);
+  place(duel.rival, 6, 0, -Math.PI / 2);
+  duel.player.meter = 100;
+  run(duel, 1, special);
+  assert.deepEqual(events.at(-1), ['jurus', { side: 'player', id: 'lincah' }]);
+  assert.deepEqual(duel.view.cutin, { side: 'player', id: 'lincah' });
+  const before = { ...duel.view.player };
+  const clock = duel.view.remaining;
+  run(duel, 30);
+  assert.equal(duel.view.player.x, before.x, 'moved during the cut-in');
+  assert.equal(duel.view.remaining, clock, 'the clock ran during the cut-in');
+  run(duel, Math.ceil(JURUS.cutin / STEP) - 30 + 3);
+  assert.equal(duel.view.cutin, null);
+  assert.ok(duel.player.body.linvel().x > JURUS.dash * 0.9, 'not charging: ' + duel.player.body.linvel().x);
+});
+
+test('a jurus hit blows the victim away while the attacker holds its ground', t => {
+  const hits = [];
+  const duel = new Duel('nadi', 'nadi', (kind, data) => { if (kind === 'impact') hits.push(data); });
+  t.after(() => duel.free());
+  run(duel, 180);
+  place(duel.player, -3, 0, Math.PI / 2);
+  place(duel.rival, 2, 0, -Math.PI / 2);
+  duel.player.meter = 100;
+  run(duel, 1, special);
+  for (let frame = 0; frame < 200 && !hits.length; frame++) run(duel, 1);
+  assert.equal(hits[0].jurus, 'player');
+  const speed = car => Math.hypot(car.body.linvel().x, car.body.linvel().z);
+  assert.ok(speed(duel.rival) > 10, 'victim speed ' + speed(duel.rival));
+  assert.ok(speed(duel.player) <= 3.5, 'attacker speed ' + speed(duel.player));
 });

@@ -2,10 +2,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gears, gearIds } from './config.js';
+import { JurusEffects } from './effects.js';
 
 const playerColor = 0x66edf1;
 const rivalColor = 0xff9e64;
 const assetUrl = name => import.meta.env.BASE_URL + 'models/' + name + '.glb';
+// Show each gear's nose and side armor at its opening angle.
+const garageAngles = {
+  lincah: { yaw: 0.89, elevation: 0.46 },
+  genta: { yaw: 0.55, elevation: 0.65 },
+  nadi: { yaw: -0.57, elevation: 0.62 },
+};
 
 function ring(inner, outer, color, opacity = 1) {
   const mesh = new THREE.Mesh(
@@ -18,9 +25,9 @@ function ring(inner, outer, color, opacity = 1) {
 
 function lightScene(scene, environment, garage) {
   scene.environment = environment;
-  scene.environmentIntensity = garage ? 0.72 : 0.55;
-  scene.add(new THREE.HemisphereLight(0xbfe9ff, 0x2a323f, garage ? 2.1 : 1.65));
-  const main = new THREE.DirectionalLight(0xe4f4ff, 3.1);
+  scene.environmentIntensity = garage ? 0.42 : 0.55;
+  scene.add(new THREE.HemisphereLight(0xf3f6ff, 0x3c424e, garage ? 1.0 : 1.65));
+  const main = new THREE.DirectionalLight(0xfbfaff, garage ? 1.8 : 3.1);
   main.position.set(-7, 13, 6);
   main.castShadow = true;
   const extent = garage ? 5.5 : 14;
@@ -30,7 +37,7 @@ function lightScene(scene, environment, garage) {
   main.shadow.bias = -0.0003;
   scene.add(main);
 
-  const rim = new THREE.DirectionalLight(garage ? 0x4ad3ff : 0x91b4ff, garage ? 3.2 : 1.9);
+  const rim = new THREE.DirectionalLight(garage ? 0xb9d8ff : 0x91b4ff, garage ? 1.4 : 1.9);
   rim.position.set(5, 4, -6);
   scene.add(rim);
   const fill = new THREE.DirectionalLight(0xf4eaab, 0.55);
@@ -106,13 +113,6 @@ export function flingPose(car, reducedMotion) {
   };
 }
 
-function aura() {
-  const mesh = ring(1.05, 2.55, 0xffffff, 0.42);
-  mesh.material.blending = THREE.AdditiveBlending;
-  mesh.visible = false;
-  return mesh;
-}
-
 function modelInstance(source) {
   const copy = source.clone();
   copy.traverse(child => {
@@ -146,15 +146,14 @@ export class Graphics {
     lightScene(this.battle, this.environment.texture, false);
     this.garage.add(makeStage());
     this.showcase = new THREE.Group();
-    this.showcase.rotation.y = -0.42;
     this.garage.add(this.showcase);
 
     this.garageCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-    this.garageCamera.position.set(5.1, 3.4, 6.25);
-    this.garageCamera.lookAt(0, 0.32, 0);
     this.battleCamera = new THREE.OrthographicCamera(-13, 13, 11, -11, 0.1, 100);
     this.battleCamera.position.set(0, 24, 15.5);
     this.battleCamera.lookAt(0, 0, 0);
+    this.cutCamera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
+    this.cutAge = 0;
     this.mode = 'garage';
     this.resize = new ResizeObserver(() => this.updateSize());
     this.resize.observe(canvas);
@@ -189,8 +188,7 @@ export class Graphics {
     this.playerMark = marker(playerColor, false);
     this.rivalMark = marker(rivalColor, true);
     this.battle.add(this.playerMark, this.rivalMark);
-    this.auras = [aura(), aura()];
-    this.battle.add(...this.auras);
+    this.effects = new JurusEffects(this.battle);
   }
 
   settings(settings) {
@@ -212,7 +210,7 @@ export class Graphics {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.garageCamera.aspect = aspect;
-    this.garageCamera.fov = aspect > 1.22 ? 34 : 37 / Math.max(0.85, aspect);
+    this.garageCamera.fov = Math.max(24, 30 / aspect);
     this.garageCamera.updateProjectionMatrix();
 
     const viewHeight = Math.max(17, 25.5 / aspect);
@@ -226,10 +224,12 @@ export class Graphics {
   thumbnail(id) {
     const scene = new THREE.Scene();
     lightScene(scene, this.environment.texture, true);
-    scene.add(modelInstance(this.models[id]));
-    const camera = new THREE.PerspectiveCamera(39, 1.76, 0.1, 30);
-    camera.position.set(3.3, 2.0, 4.2);
-    camera.lookAt(0, 0.43, 0);
+    const model = modelInstance(this.models[id]);
+    model.rotation.y = garageAngles[id].yaw;
+    scene.add(model);
+    const camera = new THREE.PerspectiveCamera(31, 1.76, 0.1, 30);
+    camera.position.set(0, 3.45, 4.85);
+    camera.lookAt(0, 0.38, 0.32);
     const shadow = this.renderer.shadowMap.enabled;
     this.renderer.shadowMap.enabled = false;
     this.renderer.setPixelRatio(1);
@@ -245,11 +245,16 @@ export class Graphics {
     this.showcase.clear();
     this.showcase.add(modelInstance(this.models[id]));
     this.spinners = spinNodes(this.showcase);
-    this.showcase.rotation.y = -0.42;
+    const { yaw, elevation } = garageAngles[id];
+    this.showcase.rotation.y = yaw;
+    this.previewDelay = 3;
+    this.garageCamera.position.set(0, 0.36 + 9.6 * Math.sin(elevation), 9.6 * Math.cos(elevation));
+    this.garageCamera.lookAt(0, 0.36, 0);
   }
 
   garageMode() {
     this.mode = 'garage';
+    this.renderer.toneMappingExposure = 1.25;
     this.clearParticles();
     this.updateSize();
   }
@@ -260,7 +265,9 @@ export class Graphics {
     this.rival = modelInstance(this.models[rival]);
     this.battle.add(this.player, this.rival);
     this.spinners = [...spinNodes(this.player), ...spinNodes(this.rival)];
-    [player, rival].forEach((id, i) => this.auras[i].material.color.set(gears[id].color));
+    this.ids = [player, rival];
+    this.effects.setup(this.ids);
+    this.cutAge = 0;
     // Penunjuk arah diletakkan di depan moncong, supaya tidak tertutup senjata.
     this.playerMark.userData.tip.position.z = gears[player].front + 0.25;
     this.rivalMark.userData.tip.position.z = gears[rival].front + 0.25;
@@ -273,11 +280,19 @@ export class Graphics {
     for (const item of this.particles) this.removeParticle(item);
     this.particles = [];
     this.shake = 0;
+    this.effects?.clear();
   }
 
-  impact({ x, z, strength }) {
+  impact({ x, z, strength, jurus = null }) {
+    // Hantaman jurus meledak, benturan atau pantulan keras biasa hanya memercikkan petir.
+    if (jurus) {
+      const caster = jurus === 'rival' ? 1 : 0;
+      this.effects.burst({ x, z }, gears[this.ids[caster]].color, true, this.reducedMotion);
+    } else if (strength > 0.35) {
+      this.effects.burst({ x, z }, '#ffffff', false, this.reducedMotion);
+    }
     if (this.reducedMotion) return;
-    const count = this.quality === 'low' ? 8 : 15;
+    const count = (this.quality === 'low' ? 8 : 15) * (jurus ? 4 : 2);
     const geometry = new THREE.BufferGeometry();
     const position = new Float32Array(count * 6);
     geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
@@ -294,7 +309,7 @@ export class Graphics {
       return [Math.sin(angle) * speed, 0.8 + Math.random() * 3, Math.cos(angle) * speed];
     });
     this.particles.push({ lines, position, velocities, age: 0 });
-    this.shake = Math.max(this.shake, strength * 0.105);
+    this.shake = Math.max(this.shake, jurus ? 0.55 : strength * 0.105);
   }
 
   removeParticle({ lines }) {
@@ -324,29 +339,51 @@ export class Graphics {
 
   render(dt, view) {
     if (this.mode === 'garage') {
-      if (!this.reducedMotion) this.showcase.rotation.y += dt * 0.24;
-      this.spin(dt * 4);
+      this.previewDelay = Math.max(0, this.previewDelay - dt);
+      if (!this.reducedMotion && !this.previewDelay) this.showcase.rotation.y += dt * 0.18;
       this.renderer.render(this.garage, this.garageCamera);
       return;
     }
     const pairs = [[view.player, this.player, this.playerMark], [view.rival, this.rival, this.rivalMark]];
+    const camera = this.frameCutin(dt, view);
     for (const [index, [car, mesh, mark]] of pairs.entries()) {
       const pose = flingPose(car, this.reducedMotion);
       mesh.position.set(pose.x, pose.y, pose.z);
       mesh.rotation.set(pose.rx, pose.ry, pose.rz, 'YXZ');
-      const glow = this.auras[index];
-      glow.visible = car.jurusTime > 0 && car.fall === 0;
-      glow.position.set(car.x, 0.04, car.z);
-      glow.scale.setScalar(this.reducedMotion ? 1 : 1 + 0.09 * Math.sin(performance.now() / 70));
+      const casting = view.cutin?.side === (index ? 'rival' : 'player');
+      this.effects.update(dt, index, car, { casting, hushed: Boolean(view.cutin) && !casting, camera, calm: this.reducedMotion });
       mark.position.set(car.x, 0.025, car.z);
       mark.rotation.y = car.yaw;
       mark.scale.setScalar(car.boostTime > 0 && !this.reducedMotion ? 1.06 : 1);
-      mark.visible = car.fall === 0;
+      mark.visible = car.fall === 0 && !view.cutin;
     }
-    this.spin(dt * 18);
+    this.spin(dt * (view.cutin ? 40 : 18));
     this.animateParticles(dt);
+    this.effects.animate(dt);
     this.shake *= Math.exp(-dt * 15);
     this.battleCamera.position.x = this.shake > 0.002 ? Math.sin(performance.now() / 20) * this.shake : 0;
-    this.renderer.render(this.battle, this.battleCamera);
+    this.renderer.toneMappingExposure = view.cutin ? 0.45 : 1.25;
+    this.renderer.render(this.battle, camera);
+  }
+
+  // Selama cut-in kamera mendekat ke penyerang dari sisi yang membelakangi lawan, jadi lawan
+  // terlihat di latar dan tidak menghalangi.
+  frameCutin(dt, view) {
+    if (!view.cutin || this.reducedMotion) {
+      this.cutAge = 0;
+      return this.battleCamera;
+    }
+    this.cutAge += dt;
+    const car = view[view.cutin.side];
+    const other = view[view.cutin.side === 'player' ? 'rival' : 'player'];
+    const progress = Math.min(1, this.cutAge);
+    const angle = Math.atan2(car.x - other.x, car.z - other.z) + 0.75 - progress * 0.4;
+    const distance = 7.4 - progress * 1.6;
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    this.cutCamera.aspect = width / height || 1;
+    this.cutCamera.updateProjectionMatrix();
+    this.cutCamera.position.set(car.x + Math.sin(angle) * distance, 4.2 - progress, car.z + Math.cos(angle) * distance);
+    this.cutCamera.lookAt(car.x, -0.1, car.z);
+    return this.cutCamera;
   }
 }

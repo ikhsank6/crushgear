@@ -7,6 +7,8 @@ export function hudSnapshot(view) {
     jurusReady: view.player.meter >= 100,
     rivalMeter: Math.floor(view.rival.meter),
     weakWall: view.pressure >= 0.5,
+    cutinSide: view.cutin?.side ?? null,
+    cutinId: view.cutin?.id ?? null,
     seconds: Math.ceil(view.remaining),
     round: view.round,
     playerScore: view.score.player,

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
 import { gears, reasonLabels } from '../config.js';
+import JurusCutin from './JurusCutin.vue';
 
 const game = inject('game');
 const { state, pointer } = game;
@@ -67,6 +68,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
       </section>
       <button id="pause" ref="pauseButton" class="icon-button pause" type="button" aria-label="Jeda" title="Jeda (Esc)" :disabled="state.paused || Boolean(state.result)" @click="game.setPause(true)">Ⅱ</button>
     </header>
+    <JurusCutin :side="hud?.cutinSide" :id="hud?.cutinId" :flash="state.flash" :calm="state.settings.reducedMotion" />
     <div id="round-banner" class="round-banner" role="status" :hidden="!banner">
       <strong>{{ banner?.title }}</strong><span>{{ banner?.subtitle }}</span>
     </div>

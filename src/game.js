@@ -41,7 +41,18 @@ function rotate(car) {
   car.body.setRotation({ x: 0, y: Math.sin(car.yaw / 2), z: 0, w: Math.cos(car.yaw / 2) }, true);
 }
 
-function driveCar(car, { steer, boost, special }, target, onEvent) {
+// Jurus dipicu sekali per tekan. Mengembalikan true kalau baru saja aktif.
+function fireJurus(car, special) {
+  const fired = special && !car.lastSpecial && car.meter >= 100;
+  car.lastSpecial = Boolean(special);
+  if (!fired) return false;
+  car.meter = 0;
+  car.jurusTime = JURUS.seconds;
+  car.launched = 0;
+  return true;
+}
+
+function driveCar(car, { steer, boost }, target, onEvent) {
   const { body, spec } = car;
   const velocity = body.linvel();
   car.recharge = Math.max(0, car.recharge - STEP);
@@ -50,12 +61,6 @@ function driveCar(car, { steer, boost, special }, target, onEvent) {
   car.jurusTime = Math.max(0, car.jurusTime - STEP);
   car.launched = Math.max(0, car.launched - STEP);
   if (!car.recharge) car.energy = Math.min(100, car.energy + 28 * STEP);
-  if (special && !car.lastSpecial && car.meter >= 100) {
-    car.meter = 0;
-    car.jurusTime = JURUS.seconds;
-    onEvent('jurus', car);
-  }
-  car.lastSpecial = Boolean(special);
   // Selama melayang akibat hantaman, gear tidak bisa mengemudi atau mengerem ke samping.
   if (car.launched > 0) {
     car.lastBoost = boost;
@@ -63,7 +68,18 @@ function driveCar(car, { steer, boost, special }, target, onEvent) {
   }
 
   const here = body.translation();
-  const toTarget = wrapAngle(Math.atan2(target.x - here.x, target.z - here.z) - car.yaw);
+  const bearing = Math.atan2(target.x - here.x, target.z - here.z);
+  // Selama jurus, gear menerjang lurus ke lawan dan tidak bisa dibelokkan.
+  if (car.jurusTime > 0) {
+    car.yaw = bearing;
+    rotate(car);
+    car.speed = JURUS.dash;
+    car.lastBoost = boost;
+    const dash = { x: Math.sin(bearing) * JURUS.dash, y: 0, z: Math.cos(bearing) * JURUS.dash };
+    body.setLinvel(dash, true);
+    return dash;
+  }
+  const toTarget = wrapAngle(bearing - car.yaw);
   const homing = clamp(toTarget, -AUTO.homing * STEP, AUTO.homing * STEP);
   car.yaw = wrapAngle(car.yaw + steer * spec.steering * AUTO.nudge * STEP + homing);
   rotate(car);
@@ -161,6 +177,8 @@ export class Duel {
     this.countdown = 3;
     this.phase = 'countdown';
     this.hitCooldown = 0;
+    this.freeze = 0;
+    this.cutin = null;
     this.roundTime = 0;
     this.pressure = 0;
     this.onEvent('count');
@@ -217,16 +235,33 @@ export class Duel {
       return;
     }
     if (this.phase !== 'live') return;
+    if (this.freeze > 0) {
+      this.freeze -= STEP;
+      if (this.freeze <= 0) this.cutin = null;
+      return;
+    }
+
+    const p = this.player.body.translation();
+    const r = this.rival.body.translation();
+    const inputs = [input, rivalInput(this.rival, this.player, this.roundTime)];
+    let fired = false;
+    for (const [index, car] of [this.player, this.rival].entries()) {
+      if (!fireJurus(car, inputs[index].special)) continue;
+      fired = true;
+      this.freeze = JURUS.cutin;
+      this.hitCooldown = 0;
+      this.cutin = { side: index ? 'rival' : 'player', id: car.id };
+      this.onEvent('jurus', this.cutin);
+    }
+    if (fired) return;
 
     this.roundTime += STEP;
     this.remaining = Math.max(0, ROUND_SECONDS - this.roundTime);
     this.pressure = ringPressure(this.roundTime);
     this.hitCooldown = Math.max(0, this.hitCooldown - STEP);
 
-    const p = this.player.body.translation();
-    const r = this.rival.body.translation();
-    const a = driveCar(this.player, input, r, this.onEvent);
-    const b = driveCar(this.rival, rivalInput(this.rival, this.player, this.roundTime), p, this.onEvent);
+    const a = driveCar(this.player, inputs[0], r, this.onEvent);
+    const b = driveCar(this.rival, inputs[1], p, this.onEvent);
     this.world.step();
     this.handleImpact(p, r, a, b);
 
@@ -262,26 +297,32 @@ export class Duel {
       [this.player, this.rival, dx, dz, pushB / (pushA + pushB)],
       [this.rival, this.player, -dx, -dz, pushA / (pushA + pushB)],
     ];
+    // Dibaca sebelum diubah, supaya kedua sisi menilai jurus yang sama.
+    const casting = [this.player.jurusTime > 0, this.rival.jurusTime > 0];
     for (const [car, opponent, x, z, share] of sides) {
       const charge = clamp(share * 2, 0.5, 1.5);
       const facing = Math.sin(car.yaw) * x + Math.cos(car.yaw) * z;
       // Dihantam dari samping belakang lebih mudah terpental daripada dari depan.
       const exposed = facing > 0.58 ? 0.85 : facing < -0.55 ? 1.15 : 1;
       const strength = (opponent.spec.mass / car.spec.mass) ** CLASH.massPower;
-      const jurus = opponent.jurusTime > 0;
+      const jurus = casting[opponent === this.player ? 0 : 1];
+      // Penyerang berjurus tetap di tempat, kecuali jurus lawan juga mengenainya.
+      const braced = !jurus && casting[car === this.player ? 0 : 1];
       car.hit = 0.28;
       car.meter = Math.min(100, car.meter + meterGain(impact));
       // Minimal 3 supaya dua gear selalu terpisah, tidak saling dorong di tempat.
-      const knock = Math.max(3, knockbackSpeed(approach, strength * charge * exposed, jurus))
+      const knock = braced ? 3 : Math.max(3, knockbackSpeed(approach, strength * charge * exposed, jurus))
         * (1 + this.pressure * (PRESSURE.knock - 1));
       car.body.setLinvel({ x: -x * knock, y: 0, z: -z * knock }, true);
-      car.launched = EJECT.window + (PRESSURE.window - EJECT.window) * this.pressure;
+      const flight = EJECT.window + (PRESSURE.window - EJECT.window) * this.pressure;
+      car.launched = braced ? 0 : Math.max(flight, jurus ? JURUS.window : 0);
     }
     // Jurus habis begitu mengenai lawan.
     this.player.jurusTime = 0;
     this.rival.jurusTime = 0;
     this.hitCooldown = 0.43;
-    this.onEvent('impact', { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, strength: Math.min(1, impact / 18) });
+    const jurus = casting[0] && casting[1] ? 'both' : casting[0] ? 'player' : casting[1] ? 'rival' : null;
+    this.onEvent('impact', { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, strength: Math.min(1, impact / 18), jurus });
   }
 
   get view() {
@@ -295,6 +336,7 @@ export class Duel {
       score: this.score ?? matchResult(this.rounds), rounds: this.rounds,
       phase: this.phase,
       pressure: this.pressure,
+      cutin: this.cutin,
     };
   }
 

@@ -25,6 +25,8 @@ test('the hud snapshot only changes when what is displayed changes', () => {
   assert.equal(snapshot.rivalMeter, 12);
   assert.equal(snapshot.seconds, 45);
   assert.equal(snapshot.weakWall, false);
+  assert.equal(snapshot.cutinSide, null);
+  assert.equal(hudSnapshot({ ...view(50), cutin: { side: 'rival', id: 'genta' } }).cutinId, 'genta');
   assert.equal(snapshot.lastWinner, null);
   assert.equal('playerHp' in snapshot, false);
   assert.equal(sameSnapshot(snapshot, hudSnapshot(view(61.9))), true);

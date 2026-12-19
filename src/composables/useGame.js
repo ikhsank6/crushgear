@@ -30,6 +30,8 @@ export function useGame() {
     pair: null,
     hud: shallowRef(null),
     result: null,
+    // Naik setiap hantaman jurus, dipakai tampilan untuk memutar kilatan.
+    flash: 0,
     save: { message: '', error: false, retry: false },
     settings: { ...defaults },
     settingsStatus: { message: '', error: false },
@@ -49,6 +51,8 @@ export function useGame() {
   let duel;
   let currentRecord;
   let portraitTouch;
+  // Sisa waktu gerak lambat setelah hantaman jurus.
+  let slow = 0;
   let updateReady = false;
 
   async function refreshGarage() {
@@ -148,10 +152,17 @@ export function useGame() {
     currentRecord = undefined;
     duel = new Duel(player, rival, (kind, data) => {
       if (kind === 'impact' || kind === 'wall') graphics.impact(data);
+      if (kind === 'impact' && data.jurus && !state.settings.reducedMotion) {
+        state.flash++;
+        slow = 0.55;
+      }
       if (kind === 'finish') finish(matchId);
+      else if (kind === 'impact' && data.jurus) sound.play('burst');
       else sound.play(kind, kind === 'impact' ? 0.5 + data.strength * 0.5 : 1);
     });
     loop.reset();
+    slow = 0;
+    state.flash = 0;
     state.paused = false;
     state.result = null;
     state.save = { message: '', error: false, retry: false };
@@ -226,11 +237,16 @@ export function useGame() {
       graphics.render(seconds);
       return;
     }
-    if (!state.paused) duel.tick(seconds, readInput(keys, touch));
+    let step = state.paused ? 0 : seconds;
+    if (step && slow > 0) {
+      slow -= step;
+      step *= 0.35;
+    }
+    if (step) duel.tick(step, readInput(keys, touch));
     const view = duel.view;
     const snapshot = hudSnapshot(view);
     if (!sameSnapshot(state.hud, snapshot)) state.hud = snapshot;
-    graphics.render(state.paused ? 0 : seconds, view);
+    graphics.render(step, view);
   }
 
   function moveStick(event) {

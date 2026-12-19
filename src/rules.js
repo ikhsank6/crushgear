@@ -23,7 +23,7 @@ export function bounceOffWall({ x, z }, { nx, nz }, restitution = 0.55) {
   return { x: x - change * nx, z: z - change * nz };
 }
 
-export const meterGain = impact => Math.min(40, 14 + impact);
+export const meterGain = impact => Math.min(40, CLASH.meter + impact);
 
 const between = (from, to, amount) => from + (to - from) * amount;
 
