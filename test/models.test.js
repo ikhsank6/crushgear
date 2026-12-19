@@ -13,6 +13,7 @@ async function glbInfo(path) {
   const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8'));
   const names = [];
   const box = new Box3();
+  const pods = [];
   const walk = (index, parent) => {
     const node = json.nodes[index];
     names.push(node.name);
@@ -24,14 +25,17 @@ async function glbInfo(path) {
         new Vector3(...node.scale ?? [1, 1, 1]),
       );
     const world = parent.clone().multiply(local);
+    const own = new Box3();
     for (const primitive of json.meshes[node.mesh]?.primitives ?? []) {
       const { min, max } = json.accessors[primitive.attributes.POSITION];
-      box.union(new Box3(new Vector3(...min), new Vector3(...max)).applyMatrix4(world));
+      own.union(new Box3(new Vector3(...min), new Vector3(...max)).applyMatrix4(world));
     }
+    box.union(own);
+    if (node.name.startsWith('spin_')) pods.push(own.getSize(new Vector3()));
     for (const child of node.children ?? []) walk(child, world);
   };
   for (const index of json.scenes[json.scene ?? 0].nodes) walk(index, new Matrix4());
-  return { names, min: box.min, max: box.max, bytes: file.length };
+  return { names, pods, min: box.min, max: box.max };
 }
 
 for (const id of ['lincah', 'genta', 'nadi']) {
@@ -42,6 +46,15 @@ for (const id of ['lincah', 'genta', 'nadi']) {
     assert.ok(Math.abs(max.z - spec.front) <= 0.15, 'front ' + max.z);
     assert.ok(Math.abs(-min.z - spec.rear) <= 0.15, 'rear ' + -min.z);
     assert.ok(Math.abs(Math.max(max.x, -min.x) - spec.halfWidth) <= 0.15, 'half width ' + max.x);
+  });
+
+  test(id + ' side drums turn around the sideways axis', async () => {
+    const { pods } = await glbInfo(modelPath(id));
+    assert.ok(pods.length >= 4);
+    for (const size of pods) {
+      assert.ok(Math.abs(size.y - size.z) < 0.12, 'not round seen from the side: ' + size.y + ' x ' + size.z);
+      assert.ok(size.y >= 0.45, 'drum too small: ' + size.y);
+    }
   });
 }
 

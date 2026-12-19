@@ -7,17 +7,17 @@ export const gears = {
   lincah: {
     name: 'Lincah', type: 'Manuver cepat', color: '#58a8ff',
     stats: [5, 5, 2], mass: 0.9, speed: 7.4, steering: 3.4, acceleration: 7.6, boost: 5.2,
-    halfWidth: 1.05, rear: 1.35, front: 2.25,
+    halfWidth: 1.26, rear: 1.35, front: 2.3,
   },
   genta: {
-    name: 'Genta', type: 'Benturan berat', color: '#ff9262',
+    name: 'Genta', type: 'Benturan berat', color: '#ff6a6a',
     stats: [3, 2, 5], mass: 1.5, speed: 6.4, steering: 2.55, acceleration: 6.6, boost: 5.9,
-    halfWidth: 1.3, rear: 1.3, front: 1.95,
+    halfWidth: 1.46, rear: 1.3, front: 2.07,
   },
   nadi: {
-    name: 'Nadi', type: 'Kendali seimbang', color: '#d9f477',
+    name: 'Nadi', type: 'Kendali seimbang', color: '#ffc93c',
     stats: [4, 4, 4], mass: 1.15, speed: 7, steering: 3, acceleration: 7.1, boost: 5.6,
-    halfWidth: 1.15, rear: 1.3, front: 2.05,
+    halfWidth: 1.31, rear: 1.3, front: 2.1,
   },
 };
 

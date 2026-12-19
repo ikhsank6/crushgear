@@ -145,7 +145,7 @@ export class Graphics {
 
   spin(angle) {
     if (this.reducedMotion) return;
-    for (const node of this.spinners) node.rotation.z += angle;
+    for (const node of this.spinners) node.rotation.x += angle;
   }
 
   async load() {
