@@ -49,6 +49,15 @@ export function useGame() {
   let duel;
   let currentRecord;
   let portraitTouch;
+  let updateReady = false;
+
+  async function refreshGarage() {
+    if (!updateReady || state.screen !== 'garage') return;
+    await saver.settled();
+    if (!updateReady || state.screen !== 'garage' || saver.pending.size || document.querySelector('dialog[open]')) return;
+    updateReady = false;
+    location.reload();
+  }
 
   function attachSlot(name, element) {
     slots[name] = element;
@@ -167,6 +176,7 @@ export function useGame() {
     graphics.garageMode();
     graphics.select(state.selected);
     nextTick(() => graphics.updateSize());
+    refreshGarage();
   }
 
   function retryMatch() {
@@ -175,6 +185,7 @@ export function useGame() {
 
   async function retryPending() {
     await Promise.all([...saver.pending.values()].map(persistResult));
+    refreshGarage();
   }
 
   async function storeSettings(values) {
@@ -280,6 +291,7 @@ export function useGame() {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && activeGame()) setPause(true);
     });
+    document.addEventListener('close', refreshGarage, true);
     window.addEventListener('blur', () => {
       if (activeGame()) setPause(true);
       else resetInput();
@@ -297,7 +309,13 @@ export function useGame() {
       state.settingsStatus = { message: 'Penyimpanan lokal belum tersedia.', error: true };
     });
 
-    prepareOffline((message, ready) => { state.offline = { message, ready }; });
+    prepareOffline(
+      (message, ready) => { state.offline = { message, ready }; },
+      () => {
+        updateReady = true;
+        refreshGarage();
+      },
+    );
 
     try {
       graphics = new Graphics(canvas);

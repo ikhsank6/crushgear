@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { AUTO, CLASH, EJECT, gears, JURUS, RIVAL_LAUNCH, ROUND_SECONDS, STEP } from './config.js';
-import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringWall, roundResult } from './rules.js';
+import { AUTO, CLASH, EJECT, gears, JURUS, PRESSURE, RIVAL_LAUNCH, ROUND_SECONDS, STEP } from './config.js';
+import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringPressure, ringWall, roundResult } from './rules.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const wrapAngle = value => Math.atan2(Math.sin(value), Math.cos(value));
@@ -30,7 +30,7 @@ function createCar(world, id, x, z, yaw, launch = 0) {
       .setRestitution(0.48),
     body,
   );
-  const car = { id, spec, body, collider, yaw: yaw + launch, baseYaw: yaw, launch, hp: 100, energy: 100, recharge: 0,
+  const car = { id, spec, body, collider, yaw: yaw + launch, baseYaw: yaw, launch, energy: 100, recharge: 0,
     boostTime: 0, lastBoost: false, speed: 0, out: false, hit: 0, fall: 0,
     meter: 0, jurusTime: 0, lastSpecial: false, launched: 0, flingX: 0, flingZ: 0 };
   rotate(car);
@@ -93,12 +93,12 @@ function driveCar(car, { steer, boost, special }, target, onEvent) {
 }
 
 // Dinding dihitung sendiri (bukan collider) supaya gear cepat tidak bisa menembusnya.
-function containCar(car, onEvent) {
+function containCar(car, pressure, onEvent) {
   const wall = ringWall(car.body.translation(), car.yaw, car.spec);
   if (!wall) return;
   const velocity = car.body.linvel();
   const outward = velocity.x * wall.nx + velocity.z * wall.nz;
-  if (isEjected(outward, car.launched)) {
+  if (isEjected(outward, car.launched, pressure)) {
     car.out = true;
     car.flingX = wall.nx;
     car.flingZ = wall.nz;
@@ -162,6 +162,7 @@ export class Duel {
     this.phase = 'countdown';
     this.hitCooldown = 0;
     this.roundTime = 0;
+    this.pressure = 0;
     this.onEvent('count');
   }
 
@@ -219,6 +220,7 @@ export class Duel {
 
     this.roundTime += STEP;
     this.remaining = Math.max(0, ROUND_SECONDS - this.roundTime);
+    this.pressure = ringPressure(this.roundTime);
     this.hitCooldown = Math.max(0, this.hitCooldown - STEP);
 
     const p = this.player.body.translation();
@@ -228,7 +230,7 @@ export class Duel {
     this.world.step();
     this.handleImpact(p, r, a, b);
 
-    for (const car of [this.player, this.rival]) containCar(car, this.onEvent);
+    for (const car of [this.player, this.rival]) containCar(car, this.pressure, this.onEvent);
     const result = roundResult(this.player, this.rival, this.remaining);
     if (!result) return;
     this.rounds.push(result);
@@ -252,8 +254,8 @@ export class Duel {
     });
     if (!contact) return;
 
-    const impact = (approach - 2.6) * CLASH.damage;
-    // Siapa yang lebih kencang menyeruduk: penyerang memberi dampak lebih besar daripada yang diterima.
+    const impact = approach - 2.6;
+    // Penyerang yang lebih kencang memberi pentalan lebih besar daripada yang diterimanya.
     const pushA = Math.max(0, a.x * dx + a.z * dz);
     const pushB = Math.max(0, -(b.x * dx + b.z * dz));
     const sides = [
@@ -263,26 +265,27 @@ export class Duel {
     for (const [car, opponent, x, z, share] of sides) {
       const charge = clamp(share * 2, 0.5, 1.5);
       const facing = Math.sin(car.yaw) * x + Math.cos(car.yaw) * z;
-      const exposed = facing > 0.58 ? 0.65 : facing < -0.55 ? 1.12 : 1;
+      // Dihantam dari samping belakang lebih mudah terpental daripada dari depan.
+      const exposed = facing > 0.58 ? 0.85 : facing < -0.55 ? 1.15 : 1;
       const strength = (opponent.spec.mass / car.spec.mass) ** CLASH.massPower;
       const jurus = opponent.jurusTime > 0;
-      car.hp = Math.max(0, car.hp - Math.min(CLASH.cap, impact) * strength * exposed * charge * (jurus ? JURUS.damage : 1));
       car.hit = 0.28;
       car.meter = Math.min(100, car.meter + meterGain(impact));
       // Minimal 3 supaya dua gear selalu terpisah, tidak saling dorong di tempat.
-      const knock = Math.max(3, knockbackSpeed(approach, strength * charge, jurus));
+      const knock = Math.max(3, knockbackSpeed(approach, strength * charge * exposed, jurus))
+        * (1 + this.pressure * (PRESSURE.knock - 1));
       car.body.setLinvel({ x: -x * knock, y: 0, z: -z * knock }, true);
-      car.launched = EJECT.window;
+      car.launched = EJECT.window + (PRESSURE.window - EJECT.window) * this.pressure;
     }
     // Jurus habis begitu mengenai lawan.
     this.player.jurusTime = 0;
     this.rival.jurusTime = 0;
     this.hitCooldown = 0.43;
-    this.onEvent('impact', { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, strength: Math.min(1, impact / 25) });
+    this.onEvent('impact', { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, strength: Math.min(1, impact / 18) });
   }
 
   get view() {
-    const car = item => ({ ...item.body.translation(), id: item.id, yaw: item.yaw, hp: item.hp,
+    const car = item => ({ ...item.body.translation(), id: item.id, yaw: item.yaw,
       energy: item.energy, boostTime: item.boostTime, hit: item.hit, fall: item.fall,
       meter: item.meter, jurusTime: item.jurusTime, flingX: item.flingX, flingZ: item.flingZ });
     return {
@@ -291,6 +294,7 @@ export class Duel {
       remaining: this.remaining, round: Math.min(3, this.rounds.length + Number(this.phase !== 'break' && this.phase !== 'finished')),
       score: this.score ?? matchResult(this.rounds), rounds: this.rounds,
       phase: this.phase,
+      pressure: this.pressure,
     };
   }
 

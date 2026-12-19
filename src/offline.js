@@ -1,4 +1,4 @@
-export async function prepareOffline(report) {
+export async function prepareOffline(report, onUpdate) {
   if (!import.meta.env.PROD) {
     report('Mode pengembangan', false);
     return;
@@ -8,8 +8,10 @@ export async function prepareOffline(report) {
     return;
   }
 
-  const check = async () => {
-    const worker = navigator.serviceWorker.controller;
+  const serviceWorker = navigator.serviceWorker;
+  let controller = serviceWorker.controller;
+
+  const check = worker => {
     if (!worker) return;
     const channel = new MessageChannel();
     channel.port1.onmessage = ({ data }) => {
@@ -20,14 +22,19 @@ export async function prepareOffline(report) {
   };
 
   try {
-    navigator.serviceWorker.addEventListener('controllerchange', check);
+    serviceWorker.addEventListener('controllerchange', () => {
+      const previous = controller;
+      controller = serviceWorker.controller;
+      check(controller);
+      if (previous && controller && previous !== controller) onUpdate();
+    });
     const url = new URL('sw.js', new URL(import.meta.env.BASE_URL, document.baseURI));
-    const registration = await navigator.serviceWorker.register(url);
+    const registration = await serviceWorker.register(url, { updateViaCache: 'none' });
     const worker = registration.installing;
     worker?.addEventListener('statechange', () => {
       if (worker.state === 'redundant' && !navigator.serviceWorker.controller) report('Mode offline belum siap', false);
     });
-    await check();
+    check(controller);
   } catch (error) {
     console.warn('Aset offline belum berhasil disiapkan.', error);
     report('Mode offline belum siap', false);

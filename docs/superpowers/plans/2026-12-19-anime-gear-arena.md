@@ -331,3 +331,25 @@ test('the hud says when the jurus is ready', () => {
 - [ ] **Step 6:** `npm test && npm run build && du -sk dist`. Expected: lolos, total di bawah 10240 KB.
 - [ ] **Step 7:** Di browser: satu pertandingan penuh dengan keyboard, satu dengan emulasi sentuh, lalu muat ulang dalam keadaan offline. Cek FPS (target 60 di laptop, 30 di ponsel). Setel angka fisika bila terpental terlalu sering atau tidak pernah terjadi.
 - [ ] **Step 8:** Commit `feat(ui): add jurus controls, effects and updated docs`.
+
+---
+
+### Task 10: Tanpa HP, hanya terlempar keluar ring
+
+**Files:** Modify `src/config.js`, `src/rules.js`, `src/game.js`, `src/hud.js`, `src/components/*.vue`, `test/duel.test.js`, `test/ui-logic.test.js`, `README.md`, `PRD.md`.
+
+**Interfaces:** `roundResult(player, rival, remaining)` hanya memakai `out`. `ringPressure(seconds)` mengembalikan 0..1. `isEjected(outward, launched, pressure)`. Mobil tidak lagi punya `hp`; HUD tidak lagi punya `playerHp` dan `rivalHp`.
+
+- [ ] Tes dulu: hasil ronde tanpa HP, tekanan ring, ambang keluar yang turun, duel tanpa input selalu berakhir.
+- [ ] Implementasi, lalu setel angka lewat simulasi: median ronde 12 sampai 25 detik, seri karena waktu di bawah 5%.
+- [ ] Commit `feat(duel)!: decide rounds by ring-out only`.
+
+### Task 11: Jurus ala video acuan
+
+**Files:** Create `src/effects.js`, `src/components/JurusCutin.vue`. Modify `src/config.js`, `src/game.js`, `src/renderer.js`, `src/composables/useGame.js`, `src/components/BattleView.vue`, `src/style.css`, `test/duel.test.js`, `test/ui-logic.test.js`.
+
+**Interfaces:** jurus membekukan simulasi selama `JURUS.cutin` detik lalu menerjang ke arah lawan. `view.cutin` berisi `{ side, id }` atau `null`. Event `jurus` membawa `{ side, id }`, event `impact` membawa `jurus`.
+
+- [ ] Tes dulu: simulasi diam selama cut-in, lalu penyerang melaju ke lawan.
+- [ ] Efek 3D dan overlay, hormati kurangi gerak.
+- [ ] Commit `feat(duel): add anime style special move effects`.

@@ -1,4 +1,4 @@
-import { CLASH, EJECT, JURUS, RING } from './config.js';
+import { CLASH, EJECT, JURUS, PRESSURE, RING } from './config.js';
 
 // Titik terdalam (empat sudut dan moncong) yang menembus dinding, beserta normal ke luarnya.
 export function ringWall({ x, z }, yaw, { halfWidth, rear, front }) {
@@ -25,26 +25,23 @@ export function bounceOffWall({ x, z }, { nx, nz }, restitution = 0.55) {
 
 export const meterGain = impact => Math.min(40, 14 + impact);
 
+const between = (from, to, amount) => from + (to - from) * amount;
+
+export const ringPressure = seconds => Math.max(0, Math.min(1, (seconds - PRESSURE.start) / (PRESSURE.full - PRESSURE.start)));
+
 export function knockbackSpeed(approach, massRatio, jurus) {
   const speed = (approach - 2.6) * CLASH.knock * massRatio * (jurus ? JURUS.knock : 1);
   return Math.max(0, Math.min(16, speed));
 }
 
-export const isEjected = (outwardSpeed, launched) => launched > 0 && outwardSpeed >= EJECT.speed;
+export const isEjected = (outwardSpeed, launched, pressure = 0) =>
+  launched > 0 && outwardSpeed >= between(EJECT.speed, EJECT.lateSpeed, pressure);
 
 export function roundResult(player, rival, remaining) {
-  if (player.out || player.hp <= 0) {
-    if (rival.out || rival.hp <= 0) return { winner: 'draw', reason: 'simultaneous' };
-    return { winner: 'rival', reason: player.out ? 'ringout' : 'knockout' };
-  }
-  if (rival.out || rival.hp <= 0) {
-    return { winner: 'player', reason: rival.out ? 'ringout' : 'knockout' };
-  }
-  if (remaining > 0) return null;
-
-  const a = Math.ceil(player.hp);
-  const b = Math.ceil(rival.hp);
-  return { winner: a === b ? 'draw' : a > b ? 'player' : 'rival', reason: 'timeout' };
+  if (player.out && rival.out) return { winner: 'draw', reason: 'simultaneous' };
+  if (player.out) return { winner: 'rival', reason: 'ringout' };
+  if (rival.out) return { winner: 'player', reason: 'ringout' };
+  return remaining > 0 ? null : { winner: 'draw', reason: 'timeout' };
 }
 
 export function matchResult(rounds) {

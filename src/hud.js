@@ -2,11 +2,11 @@
 export function hudSnapshot(view) {
   const last = view.rounds.at(-1);
   return {
-    playerHp: Math.ceil(view.player.hp),
-    rivalHp: Math.ceil(view.rival.hp),
     energy: Math.ceil(view.player.energy),
     meter: Math.floor(view.player.meter),
     jurusReady: view.player.meter >= 100,
+    rivalMeter: Math.floor(view.rival.meter),
+    weakWall: view.pressure >= 0.5,
     seconds: Math.ceil(view.remaining),
     round: view.round,
     playerScore: view.score.player,

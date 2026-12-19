@@ -50,9 +50,8 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
   <main id="battle" class="battle" :hidden="state.screen !== 'duel'" aria-label="Arena duel">
     <div id="battle-slot" ref="slot" class="battle-canvas" aria-hidden="true"></div>
     <header class="hud">
-      <section class="health health-player" aria-label="Kendaraan pemain">
-        <div><span class="identity">KAMU</span><strong id="hud-player-name">{{ names[0] }}</strong><b id="player-hp">{{ hud?.playerHp ?? 100 }}</b></div>
-        <div class="meter"><span id="player-bar" :style="scale(hud?.playerHp)"></span></div>
+      <section class="fighter fighter-player" aria-label="Gear pemain">
+        <div><span class="identity">KAMU</span><strong id="hud-player-name">{{ names[0] }}</strong></div>
         <div class="energy"><span>Dorongan</span><div class="meter"><span id="energy-bar" :style="scale(hud?.energy)"></span></div></div>
         <div class="energy jurus-meter" :class="{ ready: hud?.jurusReady }"><span>{{ hud?.jurusReady ? 'Jurus siap' : 'Jurus' }}</span><div class="meter"><span id="jurus-bar" :style="scale(hud?.meter ?? 0)"></span></div></div>
       </section>
@@ -60,10 +59,11 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
         <span id="round-number" class="round-label">RONDE {{ hud?.round ?? 1 }}</span>
         <time id="timer">{{ time }}</time>
         <strong id="round-score">{{ hud?.playerScore ?? 0 }} : {{ hud?.rivalScore ?? 0 }}</strong>
+        <span id="wall-warning" class="wall-warning" role="status">{{ hud?.weakWall ? 'Dinding melemah' : '' }}</span>
       </div>
-      <section class="health health-rival" aria-label="Kendaraan lawan">
-        <div><span class="identity">LAWAN</span><strong id="hud-rival-name">{{ names[1] }}</strong><b id="rival-hp">{{ hud?.rivalHp ?? 100 }}</b></div>
-        <div class="meter"><span id="rival-bar" :style="scale(hud?.rivalHp)"></span></div>
+      <section class="fighter fighter-rival" aria-label="Gear lawan">
+        <div><span class="identity">LAWAN</span><strong id="hud-rival-name">{{ names[1] }}</strong></div>
+        <div class="energy jurus-meter" :class="{ ready: hud?.rivalMeter >= 100 }"><span>Jurus</span><div class="meter"><span id="rival-jurus-bar" :style="scale(hud?.rivalMeter ?? 0)"></span></div></div>
       </section>
       <button id="pause" ref="pauseButton" class="icon-button pause" type="button" aria-label="Jeda" title="Jeda (Esc)" :disabled="state.paused || Boolean(state.result)" @click="game.setPause(true)">Ⅱ</button>
     </header>

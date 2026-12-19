@@ -6,13 +6,16 @@ export const STEP = 1 / 60;
 // Gear melaju sendiri: tarikan ke lawan (rad/dtk), bagian kemudi yang boleh disenggol pemain,
 // dan busur serta kecepatan putar sudut luncur selama hitung mundur.
 export const AUTO = { homing: 0.9, nudge: 0.45, launchArc: 0.61, launchRate: 1 };
-// Benturan: kerusakan per satuan laju, batas per hantaman, pengaruh selisih massa (0 = tidak ada,
-// 1 = penuh), dan kekuatan pentalan.
-export const CLASH = { damage: 1.2, cap: 17, massPower: 0.25, knock: 0.85 };
-// Jurus: lama aktif serta pengali kerusakan dan pentalan.
-export const JURUS = { seconds: 1.5, damage: 1.8, knock: 1.6 };
-// Terpental: laju ke arah dinding minimal, selama gear masih melayang akibat hantaman.
-export const EJECT = { speed: 12.5, window: 0.35 };
+// Benturan: pengaruh selisih massa (0 = tidak ada, 1 = penuh) dan kekuatan pentalan.
+export const CLASH = { massPower: 0.25, knock: 0.85 };
+// Jurus: lama aktif dan pengali pentalan.
+export const JURUS = { seconds: 1.5, knock: 1.6 };
+// Terpental: laju ke arah dinding minimal (di awal dan saat dinding sudah lemah), selama gear
+// masih melayang akibat hantaman.
+export const EJECT = { speed: 12.5, lateSpeed: 6, window: 0.35 };
+// Dinding melemah antara detik `start` dan `full`: pentalan dikalikan sampai `knock` dan gear
+// melayang lebih lama sampai `window`.
+export const PRESSURE = { start: 8, full: 32, knock: 1.8, window: 0.7 };
 export const RIVAL_LAUNCH = [0.25, -0.3, 0.12];
 
 export const gears = {
@@ -22,7 +25,7 @@ export const gears = {
     halfWidth: 1.26, rear: 1.35, front: 2.3,
   },
   genta: {
-    name: 'Genta', type: 'Benturan berat', color: '#ff6a6a',
+    name: 'Genta', type: 'Benturan berat', color: '#c99bff',
     stats: [3, 2, 5], mass: 1.4, speed: 6.4, steering: 2.55, acceleration: 6.6, boost: 5.9,
     halfWidth: 1.46, rear: 1.3, front: 2.07,
   },
@@ -35,7 +38,6 @@ export const gears = {
 
 export const gearIds = Object.keys(gears);
 export const reasonLabels = {
-  knockout: 'KO',
   ringout: 'Keluar arena',
   timeout: 'Waktu habis',
   simultaneous: 'Gugur bersamaan',

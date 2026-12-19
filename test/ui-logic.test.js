@@ -17,16 +17,20 @@ test('keyboard and touch map to the same input shape', () => {
 });
 
 test('the hud snapshot only changes when what is displayed changes', () => {
-  const view = hp => ({ player: { hp, energy: 61.2, meter: 40 }, rival: { hp: 100 }, remaining: 44.5, round: 1,
-    score: { player: 0, rival: 0 }, rounds: [], phase: 'live', countdown: 1 });
-  const snapshot = hudSnapshot(view(72.4));
-  assert.equal(snapshot.playerHp, 73);
+  const view = energy => ({ player: { energy, meter: 40.5 }, rival: { energy: 100, meter: 12.9 }, remaining: 44.5,
+    round: 1, pressure: 0, score: { player: 0, rival: 0 }, rounds: [], phase: 'live', countdown: 1 });
+  const snapshot = hudSnapshot(view(61.2));
   assert.equal(snapshot.energy, 62);
+  assert.equal(snapshot.meter, 40);
+  assert.equal(snapshot.rivalMeter, 12);
   assert.equal(snapshot.seconds, 45);
+  assert.equal(snapshot.weakWall, false);
   assert.equal(snapshot.lastWinner, null);
-  assert.equal(sameSnapshot(snapshot, hudSnapshot(view(72.9))), true);
-  assert.equal(sameSnapshot(snapshot, hudSnapshot(view(71.9))), false);
+  assert.equal('playerHp' in snapshot, false);
+  assert.equal(sameSnapshot(snapshot, hudSnapshot(view(61.9))), true);
+  assert.equal(sameSnapshot(snapshot, hudSnapshot(view(60.9))), false);
   assert.equal(sameSnapshot(null, snapshot), false);
+  assert.equal(hudSnapshot({ ...view(50), pressure: 0.6 }).weakWall, true);
 });
 
 test('a failed save stays pending and succeeds on retry', async () => {
@@ -66,7 +70,7 @@ test('starting the loop twice schedules one frame chain', () => {
 });
 
 test('the hud says when the jurus is ready', () => {
-  const car = meter => ({ hp: 100, energy: 100, meter });
+  const car = meter => ({ energy: 100, meter });
   const view = meter => ({ player: car(meter), rival: car(0), remaining: 45, round: 1,
     score: { player: 0, rival: 0 }, rounds: [], phase: 'live', countdown: 1 });
   assert.equal(hudSnapshot(view(99.2)).jurusReady, false);

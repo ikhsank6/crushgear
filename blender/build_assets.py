@@ -297,227 +297,170 @@ def hidden_wheels(x, y, radius, rubber, hub):
 
 
 def lincah():
-    """Slim sword gear: broad sword, visor shell, shield cheeks and flame-painted wings."""
-    blue = material("Lincah candy blue", "#1450d8", 0.72, 0.2)
-    navy = material("Lincah deep blue", "#10276e", 0.6, 0.28)
-    white = material("Lincah white armor", "#eef2f6", 0.25, 0.26)
-    silver = material("Lincah silver", "#c9d3dc", 0.9, 0.2)
-    gun = material("Lincah gunmetal", "#5b6570", 0.82, 0.3)
-    frame = material("Lincah black frame", "#12161d", 0.35, 0.45)
-    gold = material("Lincah gold", "#d9a32b", 0.85, 0.24)
-    red = material("Lincah red", "#e0352f", 0.45, 0.24)
-    orange = material("Lincah flame orange", "#ff7a1a", 0.3, 0.32)
-    yellow = material("Lincah flame yellow", "#ffd23a", 0.3, 0.32)
-    rubber = material("Lincah rubber", "#141920", 0, 0.75)
+    """Low blue shell with split bronze skids, vented fins and blue rollers."""
+    cobalt = material("Lincah cobalt plastic", "#1954d1", 0.37, 0.25)
+    navy = material("Lincah navy plastic", "#13254e", 0.2, 0.34)
+    azure = material("Lincah anodized blue", "#1f87d7", 0.58, 0.3)
+    ivory = material("Lincah ivory trim", "#e6edf1", 0.16, 0.28)
+    silver = material("Lincah milled alloy", "#a9bccd", 0.76, 0.27)
+    bronze = material("Lincah bronze", "#c38a42", 0.7, 0.29)
+    coral = material("Lincah coral markings", "#f26543", 0.22, 0.3)
+    rubber = material("Lincah rubber", "#181e26", 0, 0.74)
+    glass = material("Lincah smoke blue visor", "#17384c", 0.42, 0.16)
 
-    plate("Keel", [(-0.40, 1.08), (-0.46, -0.62), (-0.20, -1.12), (0.20, -1.12), (0.46, -0.62), (0.40, 1.08)],
-          0.18, 0.40, gun, 0.04)
-    hidden_wheels(0.50, 0.66, 0.17, rubber, gun)
-    drums(0.86, 0.27, 0.31, (silver, gun, white))
+    loft("Lower deck", [(-1.20, 0.30, 0.18, 0.37, 0.46, 0.22), (-0.60, 0.55, 0.18, 0.42, 0.54, 0.42),
+                        (0.60, 0.58, 0.18, 0.42, 0.54, 0.42), (1.24, 0.42, 0.21, 0.39, 0.47, 0.30)], navy, 0.04)
+    hidden_wheels(0.53, 0.68, 0.19, rubber, navy)
+    drums(0.85, 0.28, 0.31, (azure, cobalt, silver), front=-0.58, rear=0.68)
 
-    # Pedang lebar dengan gagang emas.
-    blade("Sword", [(0, -1.02, 0.34), (0, -1.30, 0.34), (0, -1.42, 0.34), (0, -1.98, 0.34), (0, -2.30, 0.34)],
-          [0.30, 0.30, 0.46, 0.34, 0], 0.11, silver)
-    blade("Sword fuller", [(0, -1.10, 0.40), (0, -1.60, 0.41), (0, -2.02, 0.385)], [0.09, 0.07, 0], 0.035, gun)
-    for side in (-1, 1):
-        spike("Hilt horn", (side * 0.16, -1.14, 0.34), (side * 0.46, -1.52, 0.30), 0.085, gold)
-        cylinder("Hilt ring", (side * 0.20, -1.12, 0.36), 0.10, 0.12, gold, vertices=8, bevel=0.02)
-
-    # Cangkang depan miring dengan topeng putih dan lensa merah.
-    shell = [(-1.24, 0.13, 0.44, 0.50, 0.56, 0.06), (-0.86, 0.32, 0.42, 0.62, 0.80, 0.15),
-             (-0.30, 0.46, 0.42, 0.70, 1.00, 0.24), (0.12, 0.42, 0.42, 0.72, 1.04, 0.27),
-             (0.30, 0.36, 0.42, 0.70, 0.90, 0.24)]
-    loft("Nose shell", shell, blue)
-    for side in (-1, 1):
-        decal("Visor stripe", shell, [(side * 0.02, -0.84), (side * 0.13, -0.84), (side * 0.21, -0.34),
-                                      (side * 0.09, -0.34)], white)
-        decal("Visor mark", shell, [(side * 0.10, -0.26), (side * 0.22, -0.26), (side * 0.25, 0.08),
-                                    (side * 0.17, 0.08)], white)
-        panel("Jaw plate", [(side * 0.34, -0.86, 0.62), (side * 0.48, -0.30, 0.72), (side * 0.50, -0.30, 0.54),
-                            (side * 0.36, -0.86, 0.50)], white, 0.04, 0.012)
-    lens = cylinder("Lens rim", (0, -1.02, 0.70), 0.13, 0.08, silver, vertices=16, bevel=0.015)
-    lens.rotation_euler.x = 0.62
-    eye = cylinder("Lens", (0, -1.045, 0.735), 0.082, 0.07, red, vertices=12, bevel=0.012)
-    eye.rotation_euler.x = 0.62
+    shell = [(-1.29, 0.21, 0.43, 0.49, 0.60, 0.15), (-0.86, 0.43, 0.43, 0.62, 0.77, 0.30),
+             (-0.34, 0.54, 0.43, 0.74, 0.93, 0.36), (0.20, 0.46, 0.44, 0.79, 0.91, 0.34),
+             (0.71, 0.46, 0.43, 0.64, 0.73, 0.31), (1.22, 0.32, 0.44, 0.56, 0.65, 0.21)]
+    loft("Cobalt shell", shell, cobalt, 0.035)
+    loft("Canopy", [(-0.71, 0.16, 0.81, 0.86, 0.89, 0.11), (-0.32, 0.32, 0.91, 1.03, 1.09, 0.23),
+                    (0.16, 0.26, 0.88, 0.98, 1.01, 0.17), (0.37, 0.14, 0.83, 0.88, 0.90, 0.10)], glass, 0.032)
+    box("Front bridge", (0, -1.23, 0.38), (0.86, 0.27, 0.19), navy, 0.035)
+    plate("Bridge reinforcement", [(-0.44, -1.22), (-0.29, -1.50), (0.29, -1.50), (0.44, -1.22)],
+          0.31, 0.45, bronze, 0.032)
 
     for side in (-1, 1):
-        # Perisai pipi besar yang menjorok di samping pedang.
-        rim = [(side * 0.26, -1.52, 0.30), (side * 0.66, -1.00, 0.40), (side * 0.62, -0.74, 0.52),
-               (side * 0.34, -0.80, 0.60), (side * 0.22, -1.16, 0.50)]
-        panel("Cheek rim", rim, silver, 0.075, 0.018)
-        panel("Cheek crest", [(side * 0.31, -1.34, 0.45), (side * 0.56, -0.99, 0.49), (side * 0.53, -0.84, 0.575),
-                              (side * 0.36, -0.90, 0.625), (side * 0.28, -1.14, 0.57)], red, 0.03, 0.006)
-        panel("Cheek star", [(side * 0.34, -1.14, 0.60), (side * 0.43, -1.03, 0.595), (side * 0.52, -0.94, 0.61),
-                             (side * 0.42, -0.98, 0.628)], white, 0.012)
-
-        # Sirip samping biru di atas drum depan.
-        panel("Side fin", [(side * 0.40, -0.42, 0.70), (side * 1.06, 0.02, 0.66), (side * 0.98, 0.18, 0.66),
-                           (side * 0.42, 0.16, 0.76)], blue, 0.07, 0.016)
-        panel("Side fin edge", [(side * 0.54, -0.30, 0.775), (side * 1.02, 0.02, 0.737), (side * 0.90, 0.04, 0.745)],
-              white, 0.012)
-
-        # Sayap belakang dengan corak api.
-        lean = side * 0.24
-        outline = [(0.20, 0.50), (0.34, 0.98), (0.62, 1.10), (0.74, 1.00), (0.96, 1.22), (1.06, 1.08),
-                   (1.35, 1.34), (1.22, 0.86), (1.32, 0.66), (1.04, 0.52)]
+        # Two separate skids sit below the shell, leaving a clear slot at the nose.
+        arm = [(side * 0.26, -1.22, 0.39), (side * 0.39, -1.53, 0.37),
+               (side * 0.51, -1.96, 0.30), (side * 0.45, -2.30, 0.23)]
+        blade("Twin skid", arm, [0.28, 0.39, 0.26, 0.14], 0.19, bronze)
+        blade("Skid wear strip", [(side * 0.29, -1.41, 0.46), (side * 0.42, -1.69, 0.44),
+                                  (side * 0.50, -1.97, 0.36), (side * 0.44, -2.24, 0.27)],
+              [0.13, 0.22, 0.15, 0.10], 0.045, silver)
+        cylinder("Skid bolt", (side * 0.29, -1.39, 0.49), 0.060, 0.028, navy, vertices=6, bevel=0.008)
+        plate("Front fender", [(side * 0.31, -1.15), (side * 0.61, -0.96), (side * 0.72, -0.65),
+                               (side * 0.54, -0.43), (side * 0.44, -0.63)],
+              0.48, 0.62, cobalt, 0.028)
+        plate("Fender stripe", [(side * 0.36, -1.06), (side * 0.55, -0.91), (side * 0.64, -0.71),
+                                (side * 0.53, -0.78)], 0.622, 0.64, ivory, 0.006)
+        decal("Bonnet marker", shell, [(side * 0.08, -1.23), (side * 0.16, -1.14), (side * 0.23, -0.89),
+                                       (side * 0.16, -0.91)], coral)
+        lean = side * 0.30
         x = side * 0.48
-        fin("Wing", outline, x, 0.11, blue, lean=lean, base=0.5, bevel=0.022)
-        fin("Wing cap", [(0.32, 0.96), (0.62, 1.15), (0.74, 1.05), (0.96, 1.27), (0.95, 1.20), (0.74, 0.99),
-                         (0.62, 1.09)], x, 0.13, silver, lean=lean, base=0.5, bevel=0.008)
-        for face in (-1, 1):
-            fin("Flame outer", [(0.36, 0.60), (0.56, 0.90), (0.66, 0.76), (0.88, 1.02), (0.90, 0.84),
-                                (1.20, 1.10), (1.04, 0.76), (1.18, 0.66), (0.86, 0.58)],
-                x + face * 0.062, 0.012, orange, lean=lean, base=0.5, bevel=0)
-            fin("Flame inner", [(0.54, 0.62), (0.68, 0.72), (0.84, 0.84), (0.86, 0.72), (1.02, 0.86),
-                                (0.94, 0.66), (0.80, 0.61)],
-                x + face * 0.071, 0.008, yellow, lean=lean, base=0.5, bevel=0)
-        blade("Tail stabiliser", [(side * 0.50, 0.90, 0.52), (side * 0.80, 1.14, 0.54), (side * 1.02, 1.35, 0.58)],
-              [0.30, 0.18, 0], 0.07, navy, across=(0, 1, 0))
-
-    # Kokpit terbuka berbingkai hitam di belakang cangkang.
-    box("Cockpit floor", (0, 0.70, 0.46), (0.74, 0.86, 0.12), frame, 0.025)
-    for side in (-1, 1):
-        box("Cockpit wall", (side * 0.34, 0.68, 0.62), (0.09, 0.80, 0.24), frame, 0.025)
-        box("Cockpit rail", (side * 0.34, 0.68, 0.76), (0.11, 0.66, 0.05), silver, 0.012)
-    for y in (0.46, 0.72, 0.98):
-        box("Cockpit rib", (0, y, 0.55), (0.62, 0.08, 0.07), gun, 0.014)
-    box("Tail block", (0, 1.14, 0.54), (0.56, 0.22, 0.26), navy, 0.05)
+        fin("Swept tail panel", [(-0.11, 0.57), (0.22, 0.85), (0.70, 1.06), (1.35, 1.20),
+                                (1.14, 0.87), (1.24, 0.59), (0.65, 0.51)], x, 0.12, cobalt, lean, base=0.52)
+        fin("Tail inlay", [(0.50, 0.82), (0.74, 0.99), (1.20, 1.12), (1.10, 0.99), (0.73, 0.92)],
+            x + side * 0.064, 0.014, ivory, lean, base=0.52, bevel=0)
+        for index in range(3):
+            y = 0.48 + index * 0.14
+            fin("Tail vents", [(y, 0.65), (y + 0.10, 0.65), (y + 0.22, 0.80), (y + 0.12, 0.80)],
+                x + side * 0.065, 0.015, coral, lean, base=0.52, bevel=0.003)
+        tube("Tail exhaust collar", (side * 0.25, 1.17, 0.55), 0.10, 0.20, silver)
+        tube("Tail exhaust inset", (side * 0.25, 1.28, 0.55), 0.065, 0.040, navy, vertices=12)
+    for y in (0.53, 0.70, 0.85):
+        box("Rear cooling slot", (0, y, top_z(shell, y) + 0.008), (0.26, 0.047, 0.035), navy, 0.007)
 
 
 def genta():
-    """Heavy claw gear: a rake of curved talons, stacked red armour, crest fin and hazard stripes."""
-    red = material("Genta candy red", "#b3141e", 0.72, 0.22)
-    wine = material("Genta deep red", "#5e0b14", 0.65, 0.3)
-    silver = material("Genta silver", "#c3c8ce", 0.9, 0.22)
-    gray = material("Genta light gray", "#9aa0a6", 0.6, 0.38)
-    gun = material("Genta gunmetal", "#4a4c52", 0.88, 0.28)
-    frame = material("Genta black frame", "#15161a", 0.4, 0.45)
-    yellow = material("Genta hazard yellow", "#ffc81f", 0.3, 0.32)
-    green = material("Genta green lens", "#3ee58a", 0.3, 0.12)
-    rubber = material("Genta rubber", "#141920", 0, 0.75)
+    """Wide violet shell with copper channels, cyan windows and hooked jaws."""
+    violet = material("Genta aubergine armor", "#533587", 0.40, 0.23)
+    lavender = material("Genta violet trim", "#866bb3", 0.46, 0.30)
+    graphite = material("Genta graphite", "#282532", 0.41, 0.40)
+    copper = material("Genta orange castings", "#e46830", 0.36, 0.32)
+    cyan = material("Genta cyan glazing", "#58c6dd", 0.38, 0.14)
+    silver = material("Genta brushed steel", "#b1becb", 0.75, 0.31)
+    gold = material("Genta warm brass", "#dfae4a", 0.58, 0.29)
+    rubber = material("Genta rubber", "#1a1920", 0, 0.78)
 
-    loft("Chassis", [(-1.02, 0.56, 0.18, 0.36, 0.48, 0.44), (-0.60, 0.74, 0.16, 0.44, 0.58, 0.58),
-                     (0.90, 0.72, 0.16, 0.44, 0.58, 0.56), (1.20, 0.50, 0.20, 0.40, 0.50, 0.38)], gray, 0.04)
-    hidden_wheels(0.70, 0.66, 0.19, rubber, gun)
-    drums(1.00, 0.31, 0.36, (gun, frame, silver))
+    loft("Armor carrier", [(-1.10, 0.60, 0.17, 0.39, 0.50, 0.45), (-0.58, 0.79, 0.17, 0.47, 0.61, 0.63),
+                          (0.65, 0.77, 0.17, 0.45, 0.60, 0.62), (1.27, 0.59, 0.22, 0.40, 0.53, 0.45)],
+         graphite, 0.05)
+    hidden_wheels(0.72, 0.68, 0.21, rubber, graphite)
+    drums(1.0, 0.31, 0.37, (rubber, graphite, silver), front=-0.52, rear=0.67)
+    box("Jaw mount", (0, -1.08, 0.48), (1.30, 0.26, 0.27), graphite, 0.060)
+    box("Guard crosspiece", (0, -1.40, 0.43), (0.54, 0.20, 0.18), copper, 0.038)
 
-    # Cakar depan: empat bilah melengkung dan dua kait luar.
-    box("Claw mount", (0, -1.06, 0.46), (1.18, 0.26, 0.26), gun, 0.07)
-    for x in (-0.39, -0.13, 0.13, 0.39):
-        blade("Talon", [(x, -0.98, 0.56), (x, -1.34, 0.62), (x, -1.68, 0.46), (x * 1.04, -1.96, 0.16),
-                        (x * 1.05, -2.05, 0.04)], [0.17, 0.17, 0.14, 0.08, 0], 0.15, silver)
-        tube("Piston", (x, -1.14, 0.66), 0.07, 0.34, gun, vertices=10)
-        tube("Piston collar", (x, -1.27, 0.66), 0.09, 0.07, silver, vertices=10)
+    body = [(-1.28, 0.29, 0.53, 0.64, 0.72, 0.22), (-0.82, 0.55, 0.56, 0.78, 0.91, 0.40),
+            (-0.34, 0.67, 0.55, 0.88, 1.04, 0.49), (0.26, 0.67, 0.54, 0.85, 1.04, 0.51),
+            (0.86, 0.62, 0.54, 0.78, 0.90, 0.45), (1.18, 0.38, 0.54, 0.70, 0.79, 0.29)]
+    loft("Main violet armor", body, violet, 0.035)
+    loft("Canopy surround", [(-0.91, 0.22, 0.81, 0.93, 0.95, 0.16), (-0.56, 0.35, 0.88, 1.02, 1.11, 0.29),
+                             (-0.25, 0.37, 0.94, 1.10, 1.22, 0.30), (0.04, 0.29, 0.95, 1.08, 1.12, 0.23)],
+         graphite, 0.027)
     for side in (-1, 1):
-        blade("Outer hook", [(side * 0.62, -0.92, 0.40), (side * 0.84, -1.34, 0.36), (side * 0.80, -1.72, 0.28),
-                             (side * 0.60, -1.98, 0.14)], [0.24, 0.22, 0.14, 0], 0.16, gun)
-        spike("Hook barb", (side * 0.84, -1.34, 0.36), (side * 1.06, -1.50, 0.34), 0.09, silver)
-
-    # Lapisan armor merah bertingkat.
-    snout = [(-1.04, 0.34, 0.54, 0.66, 0.74, 0.20), (-0.66, 0.50, 0.54, 0.76, 0.92, 0.30),
-             (-0.30, 0.56, 0.54, 0.80, 1.00, 0.34), (0.20, 0.52, 0.54, 0.80, 0.98, 0.34)]
-    loft("Snout armor", snout, red)
-    loft("Head", [(-0.62, 0.20, 0.86, 0.96, 1.02, 0.12), (-0.30, 0.30, 0.90, 1.08, 1.22, 0.17),
-                  (0.16, 0.28, 0.90, 1.08, 1.18, 0.18), (0.36, 0.20, 0.86, 0.98, 1.04, 0.12)], wine)
-    loft("Rear armor", [(0.20, 0.52, 0.54, 0.78, 0.90, 0.38), (0.78, 0.50, 0.54, 0.80, 0.94, 0.34),
-                        (1.10, 0.34, 0.54, 0.68, 0.78, 0.22)], red)
-    lens = box("Head lens", (0, -0.555, 1.08), (0.11, 0.06, 0.13), green, 0.018)
-    lens.rotation_euler.x = 0.55
-    for index, y in enumerate((-0.92, -0.78, -0.64)):
-        half = 0.20 + index * 0.05
-        decal("Louver", snout, [(-half, y), (half, y), (half, y + 0.06), (-half, y + 0.06)], frame)
-
-    # Sirip mahkota tinggi.
-    fin("Crest fin", [(-0.20, 1.12), (0.10, 1.34), (0.56, 1.42), (0.92, 1.66), (0.86, 1.34), (1.02, 1.18),
-                      (0.66, 1.10), (0.30, 1.04)], 0, 0.11, red, base=1.0, bevel=0.022)
-    fin("Crest edge", [(-0.22, 1.13), (0.10, 1.39), (0.56, 1.47), (0.90, 1.71), (0.56, 1.42), (0.10, 1.34)],
-        0, 0.13, wine, base=1.0, bevel=0.008)
-
-    for side in (-1, 1):
-        # Pipi samping bergaris peringatan.
-        x = side * 0.60
-        fin("Flank guard", [(-0.70, 0.56), (-0.46, 0.92), (0.72, 0.92), (1.04, 0.74), (0.92, 0.54)],
-            x, 0.12, red, base=0.54, bevel=0.022)
-        for index in range(4):
-            y = -0.30 + index * 0.27
-            fin("Hazard stripe", [(y, 0.60), (y + 0.11, 0.60), (y + 0.31, 0.88), (y + 0.20, 0.88)],
-                x + side * 0.064, 0.012, yellow, base=0.54, bevel=0)
-        fin("Flank trim", [(-0.46, 0.92), (0.72, 0.92), (0.70, 0.98), (-0.42, 0.98)], x, 0.15, silver,
-            base=0.54, bevel=0.008)
-
-        # Sayap ekor mendatar berujung runcing.
-        blade("Tail wing", [(side * 0.34, 0.92, 0.86), (side * 0.78, 1.04, 0.90), (side * 1.14, 1.10, 0.94)],
-              [0.34, 0.24, 0.06], 0.09, red, across=(0, 1, 0))
-        tube("Tail pod", (side * 1.14, 1.10, 0.94), 0.085, 0.32, wine, vertices=10)
-        spike("Tail pod tip", (side * 1.14, 0.94, 0.94), (side * 1.14, 0.74, 0.94), 0.08, silver, sides=8)
-        tube("Exhaust", (side * 0.24, 1.18, 0.52), 0.11, 0.24, gun, vertices=10)
-        spike("Rear prong", (side * 0.42, 1.05, 0.62), (side * 0.56, 1.30, 0.72), 0.09, red)
+        panel("Split canopy", [(side * 0.031, -0.80, 0.99), (side * 0.18, -0.78, 1.01),
+                               (side * 0.28, -0.26, 1.227), (side * 0.031, -0.31, 1.221)],
+              cyan, 0.022, 0.012)
+        jaw = [(side * 0.45, -1.01, 0.51), (side * 0.70, -1.32, 0.51),
+               (side * 0.76, -1.75, 0.44), (side * 0.51, -2.07, 0.33)]
+        blade("Offset hooked jaw", jaw, [0.26, 0.38, 0.33, 0.095], 0.23, silver)
+        blade("Jaw outer reinforcement", [(side * 0.56, -1.19, 0.55), (side * 0.79, -1.44, 0.56),
+                                          (side * 0.86, -1.76, 0.46), (side * 0.66, -1.94, 0.39)],
+              [0.16, 0.22, 0.16, 0.05], 0.10, graphite)
+        tube("Compression sleeve", (side * 0.43, -1.22, 0.61), 0.105, 0.34, graphite, vertices=10)
+        tube("Sleeve end", (side * 0.43, -1.39, 0.61), 0.082, 0.095, gold, vertices=10)
+        fin("Side armor panel", [(-0.66, 0.58), (-0.51, 0.78), (0.33, 0.89), (0.80, 0.77),
+                                 (0.65, 0.56)], side * 0.66, 0.10, lavender, bevel=0.023)
+        for y in (-0.48, -0.26, -0.04):
+            fin("Side intake slot", [(y, 0.64), (y + 0.12, 0.65), (y + 0.18, 0.76), (y + 0.07, 0.75)],
+                side * 0.715, 0.016, graphite, bevel=0.004)
+        decal("Copper flank rail", body, [(side * 0.19, 0.31), (side * 0.43, 0.31), (side * 0.41, 0.79),
+                                          (side * 0.29, 0.65)], copper)
+        wing = [(side * 0.15, 0.74, 1.11), (side * 0.53, 0.91, 1.17),
+                (side * 0.93, 1.15, 1.23), (side * 0.78, 1.30, 1.16)]
+        blade("Divided rear wing", wing, [0.14, 0.34, 0.31, 0.12], 0.10, lavender, across=(0, 1, 0))
+        fin("Wing bracket", [(0.74, 0.85), (0.83, 1.10), (1.12, 1.19), (1.15, 0.78)],
+            side * 0.42, 0.11, violet, bevel=0.025)
+        tube("Rear metallic port", (side * 0.27, 1.15, 0.62), 0.13, 0.22, silver)
+        tube("Rear port insert", (side * 0.27, 1.27, 0.62), 0.091, 0.036, graphite, vertices=12)
+    for y in (0.40, 0.52, 0.64):
+        box("Bridge rib", (0, y, top_z(body, y) + 0.037), (0.49, 0.064, 0.065), copper, 0.011)
 
 
 def nadi():
-    """Balanced horn gear: crescent horn, long spear and a yellow rail wing on black armour."""
-    black = material("Nadi gloss black", "#14161c", 0.65, 0.2)
-    charcoal = material("Nadi charcoal", "#2b2f38", 0.5, 0.35)
-    yellow = material("Nadi candy yellow", "#ffbe0d", 0.55, 0.24)
-    silver = material("Nadi silver", "#c8ced4", 0.9, 0.22)
-    gun = material("Nadi gunmetal", "#646b73", 0.82, 0.3)
-    white = material("Nadi white stripe", "#eef0ee", 0.2, 0.3)
-    orange = material("Nadi orange panel", "#e2661b", 0.45, 0.3)
-    red = material("Nadi red lens", "#e53a30", 0.3, 0.12)
-    rubber = material("Nadi rubber", "#141920", 0, 0.75)
+    """Yellow exoskeleton around a graphite shell and a broad steel plow."""
+    black = material("Nadi black plastic", "#191e26", 0.28, 0.26)
+    graphite = material("Nadi graphite frame", "#39444b", 0.46, 0.34)
+    yellow = material("Nadi amber yellow", "#f6bf23", 0.33, 0.26)
+    silver = material("Nadi satin silver", "#c0cbd2", 0.73, 0.30)
+    bronze = material("Nadi warm orange", "#c77331", 0.53, 0.34)
+    cream = material("Nadi warm white", "#e7e8dc", 0.2, 0.34)
+    glass = material("Nadi dark blue canopy", "#253c4b", 0.43, 0.16)
+    rubber = material("Nadi rubber", "#171a20", 0, 0.77)
 
-    plate("Keel", [(-0.44, 1.06), (-0.50, -0.60), (-0.22, -1.08), (0.22, -1.08), (0.50, -0.60), (0.44, 1.06)],
-          0.18, 0.42, charcoal, 0.04)
-    hidden_wheels(0.52, 0.66, 0.18, rubber, gun)
-    drums(0.90, 0.28, 0.32, (silver, gun, silver))
-
-    body = [(-1.16, 0.18, 0.40, 0.50, 0.60, 0.10), (-0.76, 0.40, 0.40, 0.64, 0.84, 0.22),
-            (-0.20, 0.46, 0.40, 0.72, 1.00, 0.26), (0.50, 0.44, 0.40, 0.70, 0.92, 0.28),
-            (1.06, 0.30, 0.40, 0.60, 0.74, 0.18)]
-    loft("Body", body, black)
+    loft("Underside rails", [(-1.14, 0.38, 0.18, 0.41, 0.48, 0.29), (-0.55, 0.57, 0.18, 0.43, 0.56, 0.42),
+                             (0.66, 0.61, 0.18, 0.43, 0.56, 0.46), (1.29, 0.49, 0.21, 0.38, 0.49, 0.36)],
+         graphite, 0.035)
+    hidden_wheels(0.55, 0.67, 0.18, rubber, graphite)
+    drums(0.89, 0.28, 0.32, (silver, graphite, silver), front=-0.56, rear=0.65)
+    body = [(-1.25, 0.30, 0.44, 0.54, 0.71, 0.20), (-0.72, 0.46, 0.45, 0.70, 0.86, 0.32),
+            (-0.20, 0.49, 0.45, 0.79, 1.00, 0.37), (0.33, 0.51, 0.44, 0.76, 0.93, 0.33),
+            (0.79, 0.48, 0.44, 0.68, 0.83, 0.30), (1.23, 0.34, 0.43, 0.60, 0.70, 0.26)]
+    loft("Center armor", body, black, 0.036)
+    loft("Center canopy", [(-0.86, 0.13, 0.79, 0.84, 0.88, 0.10), (-0.57, 0.28, 0.84, 0.94, 1.04, 0.21),
+                            (-0.20, 0.30, 0.91, 1.06, 1.15, 0.19), (0.14, 0.20, 0.88, 0.98, 1.03, 0.14)],
+         glass, 0.028)
+    # The leading edge is a wide plow with an open notch and separate side mounts.
+    panel("Notched steel plow", [(-0.42, -1.03, 0.44), (0.42, -1.03, 0.44), (0.70, -1.67, 0.35),
+                                 (0.48, -2.10, 0.22), (0.19, -2.10, 0.22), (0.06, -1.86, 0.27),
+                                 (-0.06, -1.86, 0.27), (-0.19, -2.10, 0.22), (-0.48, -2.10, 0.22),
+                                 (-0.70, -1.67, 0.35)], silver, 0.10, 0.035)
+    box("Plow load bar", (0, -1.09, 0.44), (1.12, 0.22, 0.22), graphite, 0.045)
+    box("Rear heat sink", (0, 0.70, 0.84), (0.52, 0.59, 0.15), graphite, 0.040)
+    for y in (0.50, 0.63, 0.76, 0.89):
+        box("Heat sink vane", (0, y, 0.926), (0.42, 0.055, 0.035), bronze, 0.008)
     for side in (-1, 1):
-        # Corak putih tajam di punggung.
-        decal("Fang stripe", body, [(side * 0.05, -0.14), (side * 0.22, -0.06), (side * 0.10, 0.08)], white)
-        decal("Fang stripe", body, [(side * 0.07, 0.12), (side * 0.26, 0.20), (side * 0.12, 0.34)], white)
-        decal("Fang stripe", body, [(side * 0.06, 0.56), (side * 0.22, 0.66), (side * 0.10, 0.84)], white)
-        fin("Orange flank", [(-0.62, 0.50), (-0.30, 0.78), (0.54, 0.76), (0.70, 0.52)], side * 0.47, 0.06, orange,
-            base=0.5, bevel=0.014)
-        fin("Flank mark", [(-0.24, 0.58), (-0.08, 0.70), (0.34, 0.69), (0.16, 0.58)], side * 0.505, 0.012, white,
-            base=0.5, bevel=0)
-    decal("Cockpit glass", body, [(-0.15, -0.66), (0.15, -0.66), (0.21, -0.26), (-0.21, -0.26)], charcoal, 0.016)
-
-    # Tanduk bulan sabit dengan lambang bundar.
-    horn = [(-0.86, -0.84, 1.42), (-0.70, -0.86, 1.14), (-0.42, -0.88, 0.94), (0.0, -0.90, 0.86),
-            (0.42, -0.88, 0.94), (0.70, -0.86, 1.14), (0.86, -0.84, 1.42)]
-    blade("Crescent horn", horn, [0, 0.13, 0.20, 0.24, 0.20, 0.13, 0], 0.09, silver, across=(0, 0, 1))
-    tube("Emblem disc", (0, -0.94, 0.88), 0.19, 0.08, silver, vertices=16)
-    tube("Emblem ring", (0, -0.99, 0.88), 0.11, 0.04, gun, vertices=16)
-    tube("Emblem eye", (0, -1.015, 0.88), 0.06, 0.03, red, vertices=10)
-
-    # Tombak panjang dengan dua taji kecil.
-    tube("Spear shaft", (0, -1.26, 0.38), 0.10, 0.40, gun, vertices=10)
-    tube("Spear collar", (0, -1.40, 0.38), 0.14, 0.09, silver, vertices=8)
-    blade("Spear", [(0, -1.42, 0.38), (0, -1.60, 0.38), (0, -2.10, 0.36)], [0.16, 0.30, 0], 0.13, silver)
-    for side in (-1, 1):
-        blade("Spear barb", [(side * 0.20, -1.06, 0.36), (side * 0.34, -1.42, 0.34), (side * 0.36, -1.80, 0.28)],
-              [0.16, 0.13, 0], 0.09, gun)
-        spike("Cheek fang", (side * 0.40, -0.80, 0.52), (side * 0.62, -1.26, 0.44), 0.11, silver)
-
-        # Rangka sayap kuning memanjang ke belakang.
-        lean = side * 0.20
-        x = side * 0.46
-        fin("Rail wing", [(-0.04, 0.62), (0.14, 0.92), (0.62, 1.00), (0.74, 1.20), (1.30, 1.28), (1.28, 1.08),
-                          (0.96, 1.04), (0.80, 0.80), (1.10, 0.66), (0.98, 0.52), (0.58, 0.70), (0.24, 0.70)],
-            x, 0.12, yellow, lean=lean, base=0.6, bevel=0.022)
-        for face in (-1, 1):
-            fin("Rail slot", [(0.22, 0.82), (0.58, 0.88), (0.66, 0.80), (0.26, 0.76)], x + face * 0.066, 0.012,
-                black, lean=lean, base=0.6, bevel=0)
-    box("Spoiler beam", (0, 1.12, 1.14), (1.14, 0.12, 0.07), yellow, 0.02)
-    box("Spoiler lip", (0, 1.26, 1.19), (0.80, 0.08, 0.05), yellow, 0.014)
-    for x in (-0.20, 0, 0.20):
-        box("Spoiler prong", (x, 1.04, 1.18), (0.07, 0.40, 0.06), yellow, 0.016)
-    box("Tail block", (0, 1.14, 0.52), (0.46, 0.20, 0.24), gun, 0.05)
-
+        blade("Plow ridge", [(side * 0.29, -1.18, 0.55), (side * 0.49, -1.65, 0.47),
+                              (side * 0.39, -2.04, 0.33)], [0.11, 0.15, 0.08], 0.055, graphite)
+        blade("Armored shoulder", [(side * 0.42, -0.91, 0.54), (side * 0.58, -0.51, 0.78),
+                                    (side * 0.74, -0.18, 1.03), (side * 0.65, 0.04, 0.98)],
+              [0.25, 0.30, 0.24, 0.14], 0.16, silver, across=(1, 0, 0))
+        panel("Shoulder cap", [(side * 0.52, -0.62, 0.79), (side * 0.73, -0.27, 0.99),
+                               (side * 0.61, -0.23, 1.01), (side * 0.48, -0.57, 0.82)], yellow, 0.029, 0.012)
+        decal("Deck marker", body, [(side * 0.18, 0.39), (side * 0.29, 0.42), (side * 0.24, 0.70),
+                                     (side * 0.16, 0.62)], cream)
+        x = side * 0.54
+        fin("Rear buttress", [(0.12, 0.51), (0.22, 0.80), (0.70, 1.04), (0.90, 1.17), (1.28, 1.15),
+                              (1.23, 0.99), (0.80, 0.91), (0.61, 0.60)], x, 0.17, yellow,
+            lean=side * 0.22, base=0.52, bevel=0.035)
+        fin("Rear buttress recess", [(0.43, 0.72), (0.77, 0.99), (1.13, 1.07), (0.83, 0.94), (0.67, 0.74)],
+            x + side * 0.092, 0.015, graphite, lean=side * 0.22, base=0.52, bevel=0)
+        box("Rear wing mount", (side * 0.29, 1.16, 0.74), (0.37, 0.22, 0.30), black, 0.04)
+        cylinder("Rear shoulder fastener", (side * 0.52, 1.11, 1.05), 0.058, 0.050, silver, vertices=6)
 
 GEARS = {"lincah": lincah, "genta": genta, "nadi": nadi}
 

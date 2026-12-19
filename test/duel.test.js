@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { Sound } from '../src/audio.js';
-import { CLASH, EJECT, gearIds, STEP } from '../src/config.js';
+import { CLASH, EJECT, gearIds, PRESSURE, STEP } from '../src/config.js';
 import { Duel, initPhysics } from '../src/game.js';
-import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringWall, roundResult } from '../src/rules.js';
+import { bounceOffWall, isEjected, knockbackSpeed, matchResult, meterGain, ringPressure, ringWall, roundResult } from '../src/rules.js';
 
 before(initPhysics);
 
@@ -33,12 +33,35 @@ test('a sound without a recipe is ignored', () => {
   assert.doesNotThrow(() => sound.play('unknown'));
 });
 
-test('round decisions prioritize KO and ring-out over remaining HP', () => {
-  assert.deepEqual(roundResult({ hp: 72 }, { hp: 65 }, 0), { winner: 'player', reason: 'timeout' });
-  assert.deepEqual(roundResult({ hp: 65 }, { hp: 65 }, 0), { winner: 'draw', reason: 'timeout' });
-  assert.deepEqual(roundResult({ hp: 99, out: true }, { hp: 25 }, 0), { winner: 'rival', reason: 'ringout' });
-  assert.deepEqual(roundResult({ hp: 9 }, { hp: 0 }, 5), { winner: 'player', reason: 'knockout' });
-  assert.deepEqual(roundResult({ hp: 0 }, { hp: 25, out: true }, 2), { winner: 'draw', reason: 'simultaneous' });
+test('only leaving the ring decides a round', () => {
+  assert.equal(roundResult({}, {}, 10), null);
+  assert.deepEqual(roundResult({ out: true }, {}, 10), { winner: 'rival', reason: 'ringout' });
+  assert.deepEqual(roundResult({}, { out: true }, 10), { winner: 'player', reason: 'ringout' });
+  assert.deepEqual(roundResult({ out: true }, { out: true }, 10), { winner: 'draw', reason: 'simultaneous' });
+  assert.deepEqual(roundResult({}, {}, 0), { winner: 'draw', reason: 'timeout' });
+});
+
+test('the wall weakens as the round goes on', () => {
+  assert.equal(ringPressure(0), 0);
+  assert.equal(ringPressure(PRESSURE.start), 0);
+  assert.equal(ringPressure(PRESSURE.full), 1);
+  assert.equal(ringPressure(PRESSURE.full + 10), 1);
+  assert.equal(isEjected(EJECT.lateSpeed, 0.1, 0), false);
+  assert.equal(isEjected(EJECT.lateSpeed, 0.1, 1), true);
+});
+
+test('rounds end by ring-out even when nobody touches the controls', t => {
+  const reasons = [];
+  for (const player of gearIds) {
+    for (const rival of gearIds.filter(id => id !== player)) {
+      const duel = new Duel(player, rival, () => {});
+      t.after(() => duel.free());
+      run(duel, 9250);
+      reasons.push(...duel.rounds.map(round => round.reason));
+    }
+  }
+  const ringouts = reasons.filter(reason => reason === 'ringout').length;
+  assert.ok(ringouts >= reasons.length * 0.85, reasons.join());
 });
 
 test('a match ends at two wins or after three rounds including ties', () => {
@@ -61,8 +84,9 @@ test('a live duel drains boost energy on press and registers Rapier collisions',
   assert.equal(duel.view.player.energy, 62);
   for (let frame = 0; frame < 100; frame++) duel.tick(STEP, { steer: 0, boost: true });
   assert.ok(events.includes('impact'));
-  assert.ok(duel.view.player.hp < 100);
-  assert.ok(duel.view.rival.hp < 100);
+  assert.ok(duel.view.player.meter > 0);
+  assert.ok(duel.view.rival.meter > 0);
+  assert.equal('hp' in duel.view.player, false);
   assert.ok(duel.view.player.energy > 62);
 });
 
@@ -190,7 +214,7 @@ test('driving into the wall alone never throws a gear out', t => {
   assert.equal(duel.rounds.length, 0);
 });
 
-test('the gear charging harder into a clash takes less damage', t => {
+test('the gear charging harder into a clash is thrown back less', t => {
   const duel = new Duel('nadi', 'nadi', () => {});
   t.after(() => duel.free());
   run(duel, 180);
@@ -201,6 +225,7 @@ test('the gear charging harder into a clash takes less damage', t => {
   duel.player.body.setLinvel({ x: 7, y: 0, z: 0 }, true);
   duel.rival.body.setLinvel({ x: -1, y: 0, z: 0 }, true);
   run(duel, 1);
-  assert.ok(duel.rival.hp < 100, 'no clash happened');
-  assert.ok(100 - duel.player.hp < (100 - duel.rival.hp) * 0.7, duel.player.hp + ' vs ' + duel.rival.hp);
+  const speed = car => Math.hypot(car.body.linvel().x, car.body.linvel().z);
+  assert.ok(duel.rival.meter > 0, 'no clash happened');
+  assert.ok(speed(duel.player) < speed(duel.rival) * 0.7, speed(duel.player) + ' vs ' + speed(duel.rival));
 });

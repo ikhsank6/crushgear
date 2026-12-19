@@ -19,7 +19,9 @@ function prepare() {
   return cachePreparation;
 }
 
-self.addEventListener('install', event => event.waitUntil(prepare()));
+self.addEventListener('install', event => {
+  event.waitUntil(prepare().then(() => self.skipWaiting()));
+});
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

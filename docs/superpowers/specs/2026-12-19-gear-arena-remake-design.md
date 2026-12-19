@@ -98,3 +98,13 @@ Bahasa bentuk bersama: moncong senjata panjang, pelat pipi berbentuk perisai, in
 ## Diserahkan ke pengerja
 
 Angka fisika (laju, kuat belok, ambang terpental, isi meter jurus), detail geometri, dan susunan komponen Vue. Disetel dengan mencoba di browser.
+
+## Perubahan atas permintaan pengguna (2026-12-19)
+
+Bagian ini menggantikan aturan HP di atas.
+
+- Tidak ada nyawa atau HP. Gear kalah hanya kalau terlempar keluar ring.
+- Benturan mendorong gear, mengisi meter jurus, dan bisa melemparnya ke luar.
+- Supaya ronde pasti selesai, dinding melemah seiring waktu: pentalan makin kuat dan makin mudah keluar. Kalau waktu habis tanpa ada yang keluar, ronde seri.
+- Efek jurus mengikuti gaya video acuan (game Crush Gear Turbo di PS1): duel berhenti sesaat, kamera mendekat ke penyerang, nama jurus tampil, garis kecepatan, semburan energi, lalu gear menerjang dengan kubah energi dan petir. Hantamannya memberi kilatan, ledakan cahaya, gelombang kejut, dan gerak lambat sesaat. Nama dan bentuk efek orisinal.
+- "Kurangi efek gerak" mematikan gerak kamera, kilatan, guncangan, dan gerak lambat.
