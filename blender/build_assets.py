@@ -12,13 +12,6 @@ import bpy
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parent.parent
-PALETTE = {
-    "lincah": ("#13adc5", "#91f9fa", "#164a65"),
-    "genta": ("#e96736", "#ffb750", "#5d2b28"),
-    "nadi": ("#8eae3d", "#def47d", "#36523b"),
-}
-
-
 def linear(channel):
     return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
 
@@ -289,80 +282,141 @@ def lincah():
         spin_pod(label + "_rear", (side * 0.86, 0.56, 0.34), 0.15, 0.62, (gun, steel, steel))
 
 
+def genta():
+    """Heavy horn gear: two thick horns, armoured brow, big side rollers and short broad fins."""
+    orange = material("Genta orange armor", "#ec6a1f", 0.4, 0.32)
+    maroon = material("Genta maroon armor", "#6a2420", 0.4, 0.38)
+    gold = material("Genta gold trim", "#f4b52e", 0.65, 0.28)
+    white = material("Genta white armor", "#ece6de", 0.2, 0.34)
+    steel = material("Genta horn steel", "#cbd2d8", 0.85, 0.24)
+    gun = material("Genta gunmetal", "#545c66", 0.75, 0.36)
+    frame = material("Genta dark frame", "#22262e", 0.4, 0.46)
+    rubber = material("Genta rubber", "#141920", 0, 0.75)
+    gem = material("Genta cyan gem", "#45d8e8", 0.3, 0.12)
+
+    plate("Keel", [(-0.56, 1.10), (-0.66, -0.60), (-0.36, -1.02), (0.36, -1.02), (0.66, -0.60), (0.56, 1.10)],
+          0.20, 0.44, frame, 0.04)
+    for y in (-0.70, 0.74):
+        box("Axle", (0, y, 0.22), (1.7, 0.12, 0.1), gun, 0.018)
+    hidden_wheels(0.74, 0.74, 0.23, rubber, gun)
+
+    # Rahang dan tanduk ganda.
+    box("Jaw", (0, -1.07, 0.40), (1.34, 0.24, 0.30), gun, 0.06)
+    for x in (-0.36, -0.12, 0.12, 0.36):
+        spike("Jaw tooth", (x, -1.17, 0.36), (x, -1.45, 0.32), 0.095, steel)
+    for side in (-1, 1):
+        spike("Horn root", (side * 0.55, -0.82, 0.55), (side * 0.80, -1.50, 0.62), 0.21, maroon, sides=6)
+        cylinder("Horn collar", (side * 0.57, -0.90, 0.56), 0.22, 0.14, gold, vertices=6, bevel=0.025)
+        spike("Horn tip", (side * 0.72, -1.30, 0.60), (side * 0.46, -1.95, 0.55), 0.14, steel, sides=6)
+
+        plate("Shoulder", [(side * 0.34, -0.92), (side * 0.86, -0.62), (side * 0.92, 0.34), (side * 0.66, 0.92),
+                           (side * 0.34, 0.66)], 0.52, 0.78, orange, 0.075)
+        plate("Shoulder plate", [(side * 0.50, -0.56), (side * 0.78, -0.40), (side * 0.80, 0.22), (side * 0.52, 0.34)],
+              0.78, 0.86, maroon, 0.03)
+        plate("Shoulder stripe", [(side * 0.66, -0.36), (side * 0.73, -0.30), (side * 0.74, 0.20), (side * 0.66, 0.22)],
+              0.86, 0.88, gold, 0.004)
+
+        # Sirip belakang pendek dan lebar.
+        lean = side * 0.34
+        fin("Broad fin", [(0.20, 0.66), (0.54, 1.14), (0.74, 1.00), (1.30, 1.22), (1.14, 0.84), (1.26, 0.62),
+                          (0.70, 0.56)], side * 0.62, 0.13, orange, lean=lean, base=0.6)
+        for face in (-1, 1):
+            fin("Fin patch", [(0.52, 0.72), (0.66, 0.92), (1.08, 1.04), (0.96, 0.74)],
+                side * 0.62 + face * 0.069, 0.012, white, lean=lean, bevel=0, base=0.6)
+        fin("Fin edge", [(0.18, 0.68), (0.54, 1.19), (0.74, 1.05), (1.28, 1.26), (0.74, 1.11), (0.52, 1.25)],
+            side * 0.62, 0.15, gold, lean=lean, bevel=0.008, base=0.6)
+
+        tube("Exhaust", (side * 0.24, 1.02, 0.56), 0.13, 0.42, steel, vertices=10)
+        tube("Exhaust bore", (side * 0.24, 1.22, 0.56), 0.085, 0.07, frame, vertices=10)
+        for y in (-0.44, 0.54):
+            box("Pod arm", (side * 0.78, y, 0.40), (0.46, 0.17, 0.13), gun, 0.025)
+
+    plate("Brow", [(-0.52, -0.46), (-0.30, -0.98), (0.0, -0.82), (0.30, -0.98), (0.52, -0.46), (0.0, -0.20)],
+          0.62, 0.84, orange, 0.05)
+    plate("Crest", [(-0.20, -0.56), (0.0, -0.90), (0.20, -0.56), (0.0, -0.40)], 0.84, 0.87, gold, 0.008)
+    spike("Crest gem", (0, -0.62, 0.86), (0, -0.62, 1.01), 0.10, gem, sides=8)
+    box("Cabin", (0, 0.10, 0.76), (0.62, 0.74, 0.28), maroon, 0.09)
+    box("Cabin band", (0, -0.20, 0.90), (0.48, 0.09, 0.06), gem, 0.015)
+    box("Engine block", (0, 0.72, 0.68), (0.58, 0.40, 0.30), gun, 0.05)
+    for index in range(4):
+        box("Cooling slat", (0, 0.57 + index * 0.10, 0.85), (0.46, 0.045, 0.04), steel, 0.008)
+
+    for side, label in ((-1, "left"), (1, "right")):
+        spin_pod(label + "_front", (side * 1.08, -0.42, 0.38), 0.20, 0.66, (maroon, gold, steel))
+        spin_pod(label + "_rear", (side * 1.08, 0.56, 0.38), 0.20, 0.66, (maroon, gold, steel))
+
+
+def nadi():
+    """Balanced fork gear: U-shaped twin spear, rounded canopy and medium wings."""
+    green = material("Nadi green armor", "#3f9e3a", 0.4, 0.32)
+    lime = material("Nadi lime trim", "#c4ee4e", 0.3, 0.32)
+    white = material("Nadi white armor", "#e8eee6", 0.2, 0.34)
+    dark = material("Nadi forest armor", "#1f4d36", 0.4, 0.4)
+    steel = material("Nadi spear steel", "#c6d2d4", 0.85, 0.22)
+    gun = material("Nadi gunmetal", "#566069", 0.75, 0.34)
+    frame = material("Nadi dark frame", "#1c252b", 0.4, 0.45)
+    rubber = material("Nadi rubber", "#141920", 0, 0.75)
+    amber = material("Nadi amber gem", "#ffb52e", 0.3, 0.14)
+
+    plate("Keel", [(-0.42, 1.06), (-0.50, -0.56), (-0.24, -1.02), (0.24, -1.02), (0.50, -0.56), (0.42, 1.06)],
+          0.22, 0.40, frame, 0.03)
+    for y in (-0.72, 0.74):
+        box("Axle", (0, y, 0.2), (1.4, 0.1, 0.09), gun, 0.015)
+    hidden_wheels(0.61, 0.74, 0.21, rubber, gun)
+
+    # Tombak bercabang berbentuk U.
+    box("Fork bridge", (0, -1.14, 0.46), (0.82, 0.18, 0.16), gun, 0.04)
+    cylinder("Fork gem", (0, -1.20, 0.56), 0.10, 0.09, amber, vertices=8, bevel=0.015)
+    for side in (-1, 1):
+        plate("Prong", [(side * 0.24, -1.14), (side * 0.22, -1.62), (side * 0.29, -2.05),
+                        (side * 0.46, -1.60), (side * 0.43, -1.14)], 0.42, 0.51, steel, 0.018)
+        plate("Prong ridge", [(side * 0.30, -1.18), (side * 0.31, -1.82), (side * 0.36, -1.18)], 0.51, 0.535, green, 0.004)
+        spike("Prong barb", (side * 0.44, -1.30, 0.46), (side * 0.72, -1.52, 0.46), 0.075, steel)
+
+        plate("Cheek", [(side * 0.22, -1.08), (side * 0.56, -0.96), (side * 0.72, -0.30), (side * 0.34, -0.40)],
+              0.46, 0.64, white, 0.04)
+        plate("Cheek inlay", [(side * 0.33, -0.95), (side * 0.52, -0.87), (side * 0.60, -0.46), (side * 0.41, -0.52)],
+              0.64, 0.665, green, 0.006)
+        plate("Flank", [(side * 0.36, -0.34), (side * 0.74, -0.14), (side * 0.70, 0.66), (side * 0.40, 0.92)],
+              0.50, 0.68, green, 0.045)
+        plate("Flank stripe", [(side * 0.56, -0.12), (side * 0.66, -0.06), (side * 0.63, 0.60), (side * 0.56, 0.62)],
+              0.68, 0.70, lime, 0.004)
+
+        # Sayap sedang yang membuka ke samping.
+        lean = side * 0.55
+        fin("Wing", [(0.02, 0.58), (0.42, 1.00), (0.66, 0.90), (1.30, 1.12), (1.02, 0.78), (1.16, 0.62),
+                     (0.60, 0.52)], side * 0.46, 0.085, green, lean=lean, base=0.52)
+        for face in (-1, 1):
+            fin("Wing patch", [(0.38, 0.66), (0.54, 0.84), (1.02, 0.96), (0.88, 0.70)],
+                side * 0.46 + face * 0.047, 0.012, lime, lean=lean, bevel=0, base=0.52)
+        fin("Wing edge", [(0.00, 0.60), (0.42, 1.05), (0.66, 0.95), (1.28, 1.16), (0.66, 1.01), (0.40, 1.10)],
+            side * 0.46, 0.10, white, lean=lean, bevel=0.006, base=0.52)
+
+        for y in (-0.42, 0.56):
+            box("Pod arm", (side * 0.70, y, 0.38), (0.44, 0.13, 0.10), gun, 0.02)
+
+    plate("Hood", [(-0.34, -0.34), (-0.26, -1.02), (0.26, -1.02), (0.34, -0.34)], 0.54, 0.74, green, 0.07)
+    plate("Hood stripe", [(-0.07, -0.42), (-0.05, -0.98), (0.05, -0.98), (0.07, -0.42)], 0.74, 0.762, lime, 0.006)
+    plate("Canopy rim", [(-0.38, 0.54), (-0.42, 0.06), (-0.26, -0.40), (0.26, -0.40), (0.42, 0.06), (0.38, 0.54)],
+          0.62, 0.76, white, 0.05)
+    plate("Canopy", [(-0.29, 0.44), (-0.32, 0.08), (-0.19, -0.29), (0.19, -0.29), (0.32, 0.08), (0.29, 0.44)],
+          0.76, 0.96, dark, 0.09)
+    box("Tail deck", (0, 0.80, 0.62), (0.56, 0.44, 0.16), dark, 0.05)
+    for index in range(3):
+        box("Tail vent", (0, 0.68 + index * 0.12, 0.72), (0.42, 0.05, 0.035), steel, 0.008)
+    spike("Tail spike", (0, 0.98, 0.62), (0, 1.30, 0.80), 0.10, white)
+
+    for side, label in ((-1, "left"), (1, "right")):
+        spin_pod(label + "_front", (side * 0.97, -0.42, 0.35), 0.16, 0.62, (dark, lime, steel))
+        spin_pod(label + "_rear", (side * 0.97, 0.56, 0.35), 0.16, 0.62, (dark, lime, steel))
+
+
+GEARS = {"lincah": lincah, "genta": genta, "nadi": nadi}
+
+
 def vehicle(name):
     reset()
-    if name == "lincah":
-        lincah()
-        export(name)
-        return
-    paint, accent, dark = PALETTE[name]
-    paint = material("Molded armor", paint, 0.25)
-    accent = material("High visibility inserts", accent, 0.15)
-    dark = material("Secondary armor", dark, 0.25)
-    rubber = material("Tire rubber", "#171d24", 0, 0.72)
-    tread = material("Tread blocks", "#292f36", 0, 0.65)
-    steel = material("Brushed alloy", "#8796a1", 0.64, 0.34)
-    frame = material("Reinforced frame", "#293740", 0.35)
-    glass = material("Smoked canopy", "#172c40", 0.48, 0.18)
-    rear = material("Red reflector", "#f45342", 0.12)
-    width, tire, span = {"genta": (0.97, 0.38, 0.93), "nadi": (0.86, 0.33, 0.91)}[name]
-
-    box("Chassis", (0, 0.05, 0.42), (width * 1.67, 2.36, 0.24), frame, 0.07)
-    box("Front axle", (0, -span, tire), (width * 2.25, 0.17, 0.16), steel)
-    box("Rear axle", (0, span, tire), (width * 2.25, 0.17, 0.16), steel)
-    for side in (-1, 1):
-        for front in (-1, 1):
-            x, y = side * width, front * span
-            tire_width = 0.33 if name == "genta" else 0.27
-            cylinder("Tire", (x, y, tire), tire, tire_width, rubber, axle=True, vertices=28, bevel=0.035)
-            for index in range(12):
-                angle = index * pi / 6
-                block = box(
-                    "Tread", (x, y + sin(angle) * tire * 0.96, tire - cos(angle) * tire * 0.96),
-                    (tire_width * 0.80, 0.10, 0.06), tread, 0.012
-                )
-                block.rotation_euler.x = angle
-            rim_x = x + side * (tire_width / 2 + 0.003)
-            cylinder("Machined rim", (rim_x, y, tire), tire * 0.64, 0.07, steel, axle=True, vertices=16)
-            cylinder("Hub insert", (rim_x + side * 0.04, y, tire), tire * 0.43, 0.03, dark, axle=True, vertices=12)
-            cylinder("Hub nut", (rim_x + side * 0.06, y, tire), tire * 0.19, 0.038, accent, axle=True, vertices=6)
-        box("Side guard", (side * width, 0, 0.46), (0.29, 0.91, 0.24), dark, 0.067)
-        for offset in (-0.25, 0, 0.25):
-            box("Side vent", (side * (width + 0.148), offset, 0.48), (0.03, 0.11, 0.07), steel, 0.012)
-        box("Rear lamp", (side * 0.53, 1.22, 0.55), (0.33, 0.08, 0.12), rear, 0.025)
-        for y in (-0.62, 0.91):
-            cylinder("Panel screw", (side * (width - 0.19), y, 0.71), 0.05, 0.04, steel, vertices=6, bevel=0.005)
-
-    if name == "genta":
-        box("Square armor", (0, 0.06, 0.65), (1.78, 2.10, 0.33), paint, 0.14)
-        box("Armored hood", (0, -0.54, 0.83), (1.09, 0.82, 0.23), dark, 0.075)
-        box("Driver pod", (0, 0.32, 0.89), (0.78, 0.91, 0.32), paint, 0.115)
-        box("Visor", (0, 0, 0.99), (0.66, 0.13, 0.15), glass, 0.047)
-        box("Front ram", (0, -1.35, 0.43), (2.19, 0.34, 0.43), dark, 0.082)
-        box("Ram impact plate", (0, -1.53, 0.43), (1.80, 0.13, 0.27), steel, 0.05)
-        for x in (-0.68, -0.34, 0, 0.34, 0.68):
-            box("Ram tooth", (x, -1.57, 0.42), (0.15, 0.25, 0.31), frame, 0.03)
-        for side in (-1, 1):
-            box("Fender armor", (side * 0.78, -0.72, 0.78), (0.50, 0.73, 0.24), paint, 0.05)
-            box("Fender stripe", (side * 0.90, -0.71, 0.905), (0.10, 0.55, 0.02), accent, 0.008)
-            cylinder("Exhaust cap", (side * 0.62, 0.87, 0.84), 0.13, 0.28, steel, vertices=12)
-        box("Hood accent", (0, -0.55, 0.95), (0.14, 0.57, 0.018), accent, 0.007)
-    else:
-        plate("Compact shell", [(-0.67, 1.12), (-0.77, 0.74), (-0.64, -0.77), (-0.40, -1.13),
-                                (0.40, -1.13), (0.64, -0.77), (0.77, 0.74), (0.67, 1.12)], 0.55, 0.78, paint, 0.085)
-        plate("Canopy", [(-0.43, 0.56), (-0.48, 0.25), (-0.33, -0.55), (0.33, -0.55),
-                         (0.48, 0.25), (0.43, 0.56)], 0.75, 1.01, glass, 0.09)
-        box("Rear radiator", (0, 0.79, 0.83), (0.80, 0.62, 0.18), dark, 0.065)
-        for index in range(5):
-            box("Radiator slat", (0, 0.55 + index * 0.11, 0.93), (0.60, 0.042, 0.025), steel, 0.008)
-        box("Bumper crossbar", (0, -1.45, 0.45), (1.74, 0.24, 0.25), steel, 0.073)
-        box("Crossbar insert", (0, -1.58, 0.45), (0.91, 0.05, 0.13), dark, 0.022)
-        for side in (-1, 1):
-            box("Bumper cheek", (side * 0.79, -1.26, 0.45), (0.25, 0.63, 0.27), steel, 0.07)
-            box("Upper marker", (side * 0.59, 0.05, 0.80), (0.13, 0.78, 0.04), accent, 0.016)
-            box("Downturned guard", (side * 0.84, -1.47, 0.37), (0.25, 0.25, 0.22), paint, 0.04)
-    for side in (-1, 1):
-        box("Front light", (side * 0.46, -1.15, 0.65), (0.28, 0.10, 0.09), accent, 0.02)
+    GEARS[name]()
     export(name)
 
 
@@ -403,6 +457,6 @@ def arena():
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*PALETTE, "arena"]
+    wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [*GEARS, "arena"]
     for asset in wanted:
         arena() if asset == "arena" else vehicle(asset)

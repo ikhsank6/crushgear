@@ -34,7 +34,7 @@ async function glbInfo(path) {
   return { names, min: box.min, max: box.max, bytes: file.length };
 }
 
-for (const id of ['lincah']) {
+for (const id of ['lincah', 'genta', 'nadi']) {
   test(id + ' model matches its collider and has spinning pods', async () => {
     const { names, min, max } = await glbInfo(modelPath(id));
     const spec = gears[id];
