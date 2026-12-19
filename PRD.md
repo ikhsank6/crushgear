@@ -8,14 +8,14 @@
 
 Gear Bentur adalah judul kerja untuk game arena 3D tentang duel gear, kendaraan mini yang melaju sendiri di dalam ring berdinding, seperti adu mainan di anime. Pemain memilih satu gear, mengatur sudut luncurnya, lalu membantunya dengan senggolan, dorongan singkat, dan jurus untuk melempar gear lawan keluar ring. Satu pertandingan dirancang selesai dalam sekitar satu sampai dua menit.
 
-Gambar referensi mengarahkan bentuk gear: mainan bermotor dengan roda drum, cangkang berlapis, dan senjata depan yang menonjol. Nama, siluet, corak, model, dan arena dibuat orisinal. Pemain memulai dari tautan dan bisa langsung memilih gear. Riwayat pertandingan dan pengaturan tersimpan di browser yang dipakai.
+Model Blender mengadaptasi bentuk dan corak dari foto mainan serta tangkapan layar yang diberikan. Setiap gear punya nama baru dan senjata depan yang khas. Pemain memulai dari tautan dan bisa langsung memilih gear. Riwayat pertandingan dan pengaturan tersimpan di browser yang dipakai.
 
 ## 2. Ruang lingkup MVP
 
 | Bagian | Cakupan |
 | --- | --- |
 | Mode | Duel solo 1 lawan 1 melawan AI dengan satu tingkat kesulitan awal. |
-| Kendaraan | Tiga gear orisinal dan semuanya langsung tersedia. |
+| Kendaraan | Kelima gear langsung tersedia. |
 | Arena | Satu ring lonjong berdinding bergaya stadion. Gear memantul di dinding dan bisa terlempar keluar setelah hantaman keras. |
 | Antarmuka | Menu utama, pemilihan kendaraan dengan pratinjau 3D, petunjuk kontrol, layar duel, jeda, hasil, riwayat, dan pengaturan. |
 | Kontrol | Keyboard di desktop dan kontrol sentuh di ponsel. Layar duel di ponsel menggunakan orientasi lanskap. |
@@ -25,7 +25,7 @@ Gambar referensi mengarahkan bentuk gear: mainan bermotor dengan roda drum, cang
 ## 3. Pengalaman bermain
 
 1. Pemain memilih gear, melihat perbedaan kecepatan, kendali, dan daya dorong, lalu menekan **Mulai duel**.
-2. Gim memilih secara acak satu dari dua gear lainnya untuk lawan. Selama hitung mundur tiga detik, pemain mengatur sudut luncur.
+2. Gim memilih secara acak satu dari empat gear lainnya untuk lawan. Selama hitung mundur tiga detik, pemain mengatur sudut luncur.
 3. Kedua gear dilepas dan melaju sendiri ke arah lawan. Pemain menyenggol arahnya, memakai dorongan untuk menambah momentum, dan memicu jurus saat meternya penuh. Kamera dari atas bersudut menampilkan seluruh ring.
 4. Setelah pertandingan berakhir, layar hasil menampilkan skor ronde dan alasan ronde terakhir berakhir. Pemain bisa memilih **Main Lagi** dengan pasangan kendaraan yang sama, **Ganti Kendaraan**, atau **Menu Utama**.
 
@@ -41,11 +41,13 @@ Gambar referensi mengarahkan bentuk gear: mainan bermotor dengan roda drum, cang
 
 ### Kendaraan
 
-| Nama kerja | Gaya bermain | Arahan aset Blender |
+| Nama | Gaya bermain | Arahan aset Blender |
 | --- | --- | --- |
-| Lincah | Paling lincah disenggol dan paling cepat, dengan daya dorong lebih rendah. | Bodi biru rendah dengan dua bilah perunggu di depan, pod biru, dan sirip belakang beraksen koral. |
-| Genta | Paling berat, dengan akselerasi lebih lambat dan dorongan paling kuat. | Bodi ungu dengan panel jingga, kanopi sian terbelah, sayap belakang terpisah, dan sepasang capit lebar. |
-| Nadi | Seimbang untuk pemula. | Bodi hitam dengan rangka belakang kuning, pelindung bahu perak, dan bajak depan bertakik. |
+| Skyfang | Paling cepat dan mudah diarahkan, dengan daya dorong lebih rendah. | Bodi biru putih, sirip bermotif api, dua duri per roda, dan pedang perak bertepi emas. |
+| Vortex | Paling berat, dengan akselerasi lebih lambat dan dorongan paling kuat. | Bodi ungu tua, rangka mesin jingga, kanopi sian, sayap belakang tinggi, dan bor perak dengan dua mata bor pendamping. |
+| Raijin | Seimbang untuk pemula. | Bodi hitam dengan rangka kuning, mahkota sabit perak, roda berduri, dan tombak depan. |
+| Phoenix | Melaju cepat dengan daya dorong tinggi, tetapi perlu ruang untuk berbelok. | Bodi biru putih, jambul perak, tiga cakar emas pada tiap roda dan bilah depan berlapis. Jurus Cakar Surya memanggil burung api. |
+| Tyrex | Serangan jarak dekat dengan dorongan kuat dan akselerasi rendah. | Bodi merah marun, tanduk kuning, visor biru, rahang berantai dan roda berduri perak. Jurus Rahang Baja memanggil Serigala Badai. |
 
 ### Kontrol
 
@@ -85,7 +87,7 @@ Gunakan basis data IndexedDB `gear-bentur` dengan skema awal versi 1.
 
 | ID | Skenario dan hasil yang harus terlihat |
 | --- | --- |
-| AC-01 | Dari kunjungan pertama, pemain bisa memilih satu dari tiga kendaraan, memulai duel, menyelesaikannya, melihat hasil, dan memulai ulang dari layar hasil. |
+| AC-01 | Dari kunjungan pertama, pemain bisa memilih satu dari lima kendaraan, memulai duel, menyelesaikannya, melihat hasil, dan memulai ulang dari layar hasil. |
 | AC-02 | Tabrakan mementalkan gear dan mengisi meter jurus, dorongan menguras energi, dan ring-out, batas waktu, serta keluar bersamaan memberi hasil ronde sesuai aturan. Adu skor pertandingan dan hasil seri diverifikasi. |
 | AC-03 | Duel dapat diselesaikan dengan keyboard dan dengan sentuhan. Pemain sentuh bisa menyenggol sambil mendorong dan memicu jurus. Pergantian tab menjeda duel dan input lama terlepas saat permainan dilanjutkan. |
 | AC-04 | Setelah pemuatan ulang halaman, riwayat dan pengaturan tetap tersedia di browser yang sama. Penyimpanan ulang untuk ID yang sama menghasilkan satu entri. Saat hasil ke-31 masuk, riwayat menyisakan 30 hasil terbaru. |
@@ -96,6 +98,6 @@ Gunakan basis data IndexedDB `gear-bentur` dengan skema awal versi 1.
 
 ## 7. Tahapan pengerjaan
 
-1. **Prototipe duel.** Gunakan bentuk sederhana untuk menguji input, kamera, tabrakan, AI, dan aturan ronde. Sesuaikan laju, kendali, dan dorongan sampai ketiga kendaraan terasa berbeda.
-2. **Konten dan alur permainan.** Buat tiga kendaraan dan satu arena di Blender, integrasikan GLB serta audio, lalu selesaikan menu, kontrol sentuh, HUD, jeda, dan layar hasil.
+1. **Prototipe duel.** Gunakan bentuk sederhana untuk menguji input, kamera, tabrakan, AI, dan aturan ronde. Sesuaikan laju, kendali, dan dorongan sampai kelima kendaraan terasa berbeda.
+2. **Konten dan alur permainan.** Buat lima kendaraan dan satu arena di Blender, integrasikan GLB serta audio, lalu selesaikan menu, kontrol sentuh, HUD, jeda, dan layar hasil.
 3. **Penyimpanan dan rilis.** Tambahkan IndexedDB, cache offline, dan status kegagalan. Jalankan kriteria penerimaan pada perangkat target sebelum menerbitkan build statis.

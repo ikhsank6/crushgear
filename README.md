@@ -12,9 +12,19 @@ npm run build
 npm run preview -- --host 127.0.0.1
 ```
 
-Buka [http://127.0.0.1:4173](http://127.0.0.1:4173). Pilih gear (panah kiri kanan juga bisa), lalu tekan **Mulai duel**. Layar VS bisa dilewati dengan klik atau Enter. Gear melaju sendiri. **A** **D** atau panah kiri kanan mengatur sudut luncur dan menyenggol, **Spasi** mendorong, **E** memicu jurus saat meternya penuh, dan **Esc** menjeda. Di ponsel, gunakan joystick serta tombol **Dorong** dan **Jurus** dalam orientasi lanskap.
+Buka [http://127.0.0.1:4173](http://127.0.0.1:4173). Pilih gear (panah kiri kanan juga bisa), lalu tekan **Mulai duel**. Layar VS bisa dilewati dengan klik atau Enter. Gear melaju sendiri. **A** **D** atau panah kiri kanan mengatur sudut luncur dan menyenggol, **Spasi** mendorong, **E** memanggil roh jurus saat meternya penuh (tahan **Spasi** saat lawan memanggil untuk bertahan), dan **Esc** menjeda. Di ponsel, gunakan joystick serta tombol **Dorong** dan **Jurus** dalam orientasi lanskap.
 
 Mode offline siap setelah indikator **Siap dimainkan offline** muncul. Riwayat dan pengaturan menggunakan IndexedDB pada profil browser dan alamat situs tersebut.
+
+## Gear
+
+Ada enam gear: Skyfang, Vortex, Raijin, Phoenix, Tyrex, dan Mantis. Senjatanya bergerak saat tampil di garasi dan saat duel: pedang dan tombak menusuk, bor serta gergaji berputar, capit dan rahang membuka menutup. Gerak ini hanya tampilan, tidak mengubah ukuran tabrakan. Kalau **kurangi gerak** aktif, senjata diam.
+
+Untuk senjata baru, beri nama objek Blender dengan awalan `thrust_` (maju mundur), `drill_` (berputar di poros depan), atau `snap_` (membuka menutup di engselnya).
+
+## Main di HP
+
+Jalankan `npm run build`, lalu `npx vite preview --host 0.0.0.0 --port 4180`, dan buka `http://<IP-komputer>:4180` di HP yang satu jaringan Wi-Fi. Menekan **Mulai duel** meminta layar penuh mendatar; di iPhone, pakai **Bagikan > Tambah ke Layar Utama**. Mode offline butuh HTTPS (misalnya GitHub Pages).
 
 ## Pengembangan
 
