@@ -4,8 +4,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gears, gearIds } from './config.js';
 import { JurusEffects } from './effects.js';
 
-const playerColor = 0x66edf1;
-const rivalColor = 0xff9e64;
+const playerColor = 0x37b6ff;
+const rivalColor = 0xff5a4d;
 const assetUrl = name => import.meta.env.BASE_URL + 'models/' + name + '.glb';
 // Show each gear's nose and side armor at its opening angle.
 const garageAngles = {
@@ -13,6 +13,71 @@ const garageAngles = {
   genta: { yaw: 0.55, elevation: 0.65 },
   nadi: { yaw: -0.57, elevation: 0.62 },
 };
+
+// Kamera duel: pandangan vertikalnya 36 derajat dan miring 50 derajat. Saat gear berdekatan kamera
+// maju dan condong ke titik tengah mereka, saat berjauhan mundur sampai seluruh ring terlihat.
+const battleFov = 36;
+const battlePitch = 52 * Math.PI / 180;
+
+export function battleFrame(player, rival, aspect, calm) {
+  const half = Math.tan(battleFov / 2 * Math.PI / 180);
+  const whole = Math.max(23, 12.4 / (half * aspect));
+  if (calm) return { x: 0, z: 0, distance: whole };
+  const spread = Math.min(1, Math.hypot(player.x - rival.x, player.z - rival.z) / 12);
+  return {
+    x: (player.x + rival.x) / 2 * 0.25,
+    z: (player.z + rival.z) / 2 * 0.25,
+    distance: whole - (1 - spread) * 2,
+  };
+}
+
+// Lantai arena diberi warna lebih pekat supaya gear menonjol.
+const arenaColors = { 'Ring floor': 0x070a26, 'Ring infield': 0x0d1140, 'Ring base': 0x05061a };
+
+// Buang segitiga yang menjulang di atas `height`, dipakai untuk menghapus tiang di atas ring.
+export function trimAbove(geometry, height) {
+  const position = geometry.getAttribute('position');
+  const index = geometry.index.array;
+  const kept = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const triangle = [index[i], index[i + 1], index[i + 2]];
+    if (triangle.every(vertex => position.getY(vertex) <= height)) kept.push(...triangle);
+  }
+  geometry.setIndex(kept);
+  return geometry;
+}
+
+function makeStadium() {
+  const group = new THREE.Group();
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(46, 64),
+    new THREE.MeshBasicMaterial({ color: 0x0b0d26, transparent: true, opacity: 0.92 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -1.1;
+  group.add(ground);
+  // Lampu penonton berderet mengelilingi ring.
+  const colors = [0xffc61a, 0xffffff, 0x37b6ff, 0xff5a4d].map(value => new THREE.Color(value));
+  const positions = [];
+  const tints = [];
+  for (let row = 0; row < 5; row++) {
+    const radius = 10 + row * 1.7;
+    for (let index = 0; index < 96; index++) {
+      const angle = (index + (row % 2) / 2) / 96 * Math.PI * 2;
+      const x = Math.sin(angle) * radius;
+      positions.push(x + Math.sign(x) * 4.5, -0.7 + row * 0.35, Math.cos(angle) * radius);
+      const tint = colors[(index * 7 + row * 3) % colors.length];
+      tints.push(tint.r, tint.g, tint.b);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3));
+  group.add(new THREE.Points(geometry, new THREE.PointsMaterial({
+    size: 0.26, vertexColors: true, transparent: true, opacity: 0.75,
+  })));
+  return group;
+}
 
 function ring(inner, outer, color, opacity = 1) {
   const mesh = new THREE.Mesh(
@@ -149,9 +214,8 @@ export class Graphics {
     this.garage.add(this.showcase);
 
     this.garageCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
-    this.battleCamera = new THREE.OrthographicCamera(-13, 13, 11, -11, 0.1, 100);
-    this.battleCamera.position.set(0, 24, 15.5);
-    this.battleCamera.lookAt(0, 0, 0);
+    this.battleCamera = new THREE.PerspectiveCamera(battleFov, 1, 0.1, 120);
+    this.follow = null;
     this.cutCamera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
     this.cutAge = 0;
     this.mode = 'garage';
@@ -177,14 +241,16 @@ export class Graphics {
       this.models[id] = scene;
     }));
     const arena = this.models.arena;
-    arena.traverse(child => { if (child.isMesh) child.receiveShadow = true; });
-    this.battle.add(arena);
-
-    const underlay = new THREE.GridHelper(64, 40, 0x39515f, 0x233743);
-    underlay.position.y = -1.1;
-    underlay.material.transparent = true;
-    underlay.material.opacity = 0.63;
-    this.battle.add(underlay);
+    arena.traverse(child => {
+      // Tiang lampu melintang di atas ring menutupi gear.
+      if (child.name.startsWith('Gantry')) child.visible = false;
+      if (!child.isMesh) return;
+      child.receiveShadow = true;
+      if (child.material.name === 'Ring steel') trimAbove(child.geometry, 0.75);
+      const color = arenaColors[child.material.name];
+      if (color) child.material.color.setHex(color);
+    });
+    this.battle.add(arena, makeStadium());
     this.playerMark = marker(playerColor, false);
     this.rivalMark = marker(rivalColor, true);
     this.battle.add(this.playerMark, this.rivalMark);
@@ -210,14 +276,14 @@ export class Graphics {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.garageCamera.aspect = aspect;
-    this.garageCamera.fov = Math.max(24, 30 / aspect);
+    this.garageCamera.fov = aspect >= 1 ? 30 : Math.atan(2.7 / (9.6 * aspect)) * 360 / Math.PI;
+    // Gear digeser dari tengah supaya tidak tertutup panel: ke kanan di layar lebar, ke atas di
+    // layar tegak.
+    if (aspect >= 1) this.garageCamera.setViewOffset(width, height, -width * 0.07, height * 0.04, width, height);
+    else this.garageCamera.setViewOffset(width, height, 0, height * 0.14, width, height);
     this.garageCamera.updateProjectionMatrix();
 
-    const viewHeight = Math.max(17, 25.5 / aspect);
-    this.battleCamera.left = -viewHeight * aspect / 2;
-    this.battleCamera.right = viewHeight * aspect / 2;
-    this.battleCamera.top = viewHeight / 2;
-    this.battleCamera.bottom = -viewHeight / 2;
+    this.battleCamera.aspect = aspect;
     this.battleCamera.updateProjectionMatrix();
   }
 
@@ -268,6 +334,7 @@ export class Graphics {
     this.ids = [player, rival];
     this.effects.setup(this.ids);
     this.cutAge = 0;
+    this.follow = null;
     // Penunjuk arah diletakkan di depan moncong, supaya tidak tertutup senjata.
     this.playerMark.userData.tip.position.z = gears[player].front + 0.25;
     this.rivalMark.userData.tip.position.z = gears[rival].front + 0.25;
@@ -345,6 +412,7 @@ export class Graphics {
       return;
     }
     const pairs = [[view.player, this.player, this.playerMark], [view.rival, this.rival, this.rivalMark]];
+    this.frameDuel(dt, view);
     const camera = this.frameCutin(dt, view);
     for (const [index, [car, mesh, mark]] of pairs.entries()) {
       const pose = flingPose(car, this.reducedMotion);
@@ -361,9 +429,20 @@ export class Graphics {
     this.animateParticles(dt);
     this.effects.animate(dt);
     this.shake *= Math.exp(-dt * 15);
-    this.battleCamera.position.x = this.shake > 0.002 ? Math.sin(performance.now() / 20) * this.shake : 0;
     this.renderer.toneMappingExposure = view.cutin ? 0.45 : 1.25;
     this.renderer.render(this.battle, camera);
+  }
+
+  frameDuel(dt, view) {
+    const wanted = battleFrame(view.player, view.rival, this.battleCamera.aspect, this.reducedMotion);
+    this.follow ??= { ...wanted };
+    const blend = 1 - Math.exp(-dt * 3);
+    for (const key of ['x', 'z', 'distance']) this.follow[key] += (wanted[key] - this.follow[key]) * blend;
+    const { x, z, distance } = this.follow;
+    const shake = this.shake > 0.002 ? Math.sin(performance.now() / 20) * this.shake : 0;
+    // Titik pandang sedikit ke depan arena supaya ring naik tanpa masuk ke bawah papan skor.
+    this.battleCamera.position.set(x + shake, Math.sin(battlePitch) * distance, z + 0.6 + Math.cos(battlePitch) * distance);
+    this.battleCamera.lookAt(x + shake, 0, z + 0.6);
   }
 
   // Selama cut-in kamera mendekat ke penyerang dari sisi yang membelakangi lawan, jadi lawan

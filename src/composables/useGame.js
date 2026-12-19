@@ -2,7 +2,7 @@ import { nextTick, reactive, shallowRef } from 'vue';
 import { Sound } from '../audio.js';
 import { gears, gearIds, reasonLabels } from '../config.js';
 import { Duel, initPhysics } from '../game.js';
-import { hudSnapshot, sameSnapshot } from '../hud.js';
+import { hudSnapshot, sameSnapshot, stepGear } from '../hud.js';
 import { readInput } from '../input.js';
 import { createLoop } from '../loop.js';
 import { prepareOffline } from '../offline.js';
@@ -30,6 +30,8 @@ export function useGame() {
     pair: null,
     hud: shallowRef(null),
     result: null,
+    // Layar VS sebelum hitung mundur.
+    intro: false,
     // Naik setiap hantaman jurus, dipakai tampilan untuk memutar kilatan.
     flash: 0,
     save: { message: '', error: false, retry: false },
@@ -53,6 +55,7 @@ export function useGame() {
   let portraitTouch;
   // Sisa waktu gerak lambat setelah hantaman jurus.
   let slow = 0;
+  let introLeft = 0;
   let updateReady = false;
 
   async function refreshGarage() {
@@ -77,8 +80,14 @@ export function useGame() {
     state.selected = id;
   }
 
+  function skipIntro() {
+    introLeft = 0;
+    state.intro = false;
+  }
+
   function applySettings() {
     sound.volume = state.settings.volume;
+    document.documentElement.classList.toggle('calm', state.settings.reducedMotion);
     graphics?.settings(state.settings);
   }
 
@@ -131,8 +140,9 @@ export function useGame() {
     };
     state.result = {
       outcome: outcomes[score.outcome],
+      tone: score.outcome,
       score: score.player + ' : ' + score.rival,
-      reason: 'Ronde terakhir · ' + reasonLabels[rounds.at(-1).reason],
+      reason: 'Ronde terakhir: ' + reasonLabels[rounds.at(-1).reason],
     };
     persistResult(currentRecord);
   }
@@ -162,6 +172,8 @@ export function useGame() {
     });
     loop.reset();
     slow = 0;
+    introLeft = 1.8;
+    state.intro = true;
     state.flash = 0;
     state.paused = false;
     state.result = null;
@@ -179,6 +191,7 @@ export function useGame() {
     resetInput();
     duel?.free();
     duel = undefined;
+    skipIntro();
     state.paused = false;
     state.screen = 'garage';
     state.focusGear = focusGear;
@@ -238,6 +251,11 @@ export function useGame() {
       return;
     }
     let step = state.paused ? 0 : seconds;
+    if (step && introLeft > 0) {
+      introLeft -= step;
+      if (introLeft <= 0) skipIntro();
+      step = 0;
+    }
     if (step && slow > 0) {
       slow -= step;
       step *= 0.35;
@@ -294,6 +312,13 @@ export function useGame() {
   function wireWindow() {
     portraitTouch = matchMedia('(pointer: coarse) and (orientation: portrait)');
     window.addEventListener('keydown', event => {
+      // Di layar pilih gear, panah kiri dan kanan mengganti gear.
+      const side = { ArrowLeft: -1, ArrowRight: 1 }[event.code];
+      if (state.screen === 'garage' && side && !document.querySelector('dialog[open]')) {
+        event.preventDefault();
+        select(stepGear(gearIds, state.selected, side));
+        return;
+      }
       if (state.screen !== 'duel' || !duel || duel.phase === 'finished') return;
       if (event.code === 'Escape') {
         event.preventDefault();
@@ -349,7 +374,7 @@ export function useGame() {
   }
 
   return {
-    state, gears, saver, pointer, boot, attachSlot, attachControls, select, setPause, startMatch, goGarage,
+    state, gears, saver, pointer, boot, attachSlot, attachControls, select, setPause, skipIntro, startMatch, goGarage,
     retryMatch, retryPending, storeSettings, removeData, history,
   };
 }

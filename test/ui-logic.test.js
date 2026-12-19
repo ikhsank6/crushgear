@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hudSnapshot, sameSnapshot } from '../src/hud.js';
+import { announcement, hudSnapshot, sameSnapshot, stepGear } from '../src/hud.js';
 import { readInput } from '../src/input.js';
 import { createLoop } from '../src/loop.js';
-import { flingPose } from '../src/renderer.js';
+import { battleFrame, flingPose, trimAbove } from '../src/renderer.js';
+import { BufferAttribute, BufferGeometry } from 'three';
 import { createResultSaver } from '../src/results.js';
 
 const noTouch = { pointer: null, boostPointer: null, x: 0, y: 0 };
@@ -91,4 +92,44 @@ test('an ejected gear arcs out over the wall, and stays calm with reduced motion
   assert.equal(calm.ry, 0);
   assert.equal(calm.z, 6);
   assert.ok(calm.y < 0);
+});
+
+test('announcements follow the round: count, go, ring out, draw', () => {
+  const hud = extra => ({ phase: 'countdown', countdown: 3, round: 1, lastWinner: null, lastReason: null, ...extra });
+  assert.deepEqual(announcement(hud()), { key: 'count-1-3', title: '3', subtitle: 'Atur sudut luncur', tone: 'count' });
+  assert.equal(announcement(hud({ phase: 'live' })), null);
+  assert.equal(announcement(hud({ phase: 'live' }), true).title, 'Mulai!');
+  const won = announcement(hud({ phase: 'break', lastWinner: 'player', lastReason: 'ringout' }));
+  assert.deepEqual([won.title, won.subtitle, won.tone], ['Keluar ring!', 'Ronde ini milikmu', 'player']);
+  assert.equal(announcement(hud({ phase: 'break', lastWinner: 'rival', lastReason: 'ringout' })).subtitle, 'Ronde ini milik lawan');
+  const draw = announcement(hud({ phase: 'break', lastWinner: 'draw', lastReason: 'timeout' }));
+  assert.deepEqual([draw.title, draw.subtitle], ['Seri', 'Waktu habis']);
+  assert.equal(announcement(null), null);
+});
+
+test('stepping through the gears wraps both ways', () => {
+  const ids = ['lincah', 'genta', 'nadi'];
+  assert.equal(stepGear(ids, 'lincah', 1), 'genta');
+  assert.equal(stepGear(ids, 'lincah', -1), 'nadi');
+  assert.equal(stepGear(ids, 'nadi', 1), 'lincah');
+});
+
+test('the battle camera follows the gears and pulls back to show the whole ring', () => {
+  const near = battleFrame({ x: 4, z: 1 }, { x: 6, z: 1 }, 16 / 9, false);
+  const apart = battleFrame({ x: -10, z: 0 }, { x: 10, z: 0 }, 16 / 9, false);
+  assert.ok(near.distance < apart.distance);
+  assert.ok(near.x > 0 && near.x < 5, 'leans toward the clash without leaving the ring behind');
+  // Pandangan vertikal 36 derajat: saat berjauhan, seluruh lebar ring (11,3 dari tengah) terlihat.
+  assert.ok(apart.distance * Math.tan(18 * Math.PI / 180) * (16 / 9) >= 11.8);
+  assert.deepEqual(battleFrame({ x: 4, z: 1 }, { x: 6, z: 1 }, 16 / 9, true), { x: 0, z: 0, distance: apart.distance });
+  assert.ok(battleFrame({ x: -10, z: 0 }, { x: 10, z: 0 }, 1, false).distance > apart.distance);
+});
+
+test('tall posts are trimmed off the arena wall, the rim stays', () => {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array([
+    0, 0, 0, 1, 0.5, 0, 0, 0.6, 1, 0, 2.1, 0,
+  ]), 3));
+  geometry.setIndex([0, 1, 2, 0, 1, 3]);
+  assert.deepEqual([...trimAbove(geometry, 0.75).index.array], [0, 1, 2]);
 });

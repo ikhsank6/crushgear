@@ -12,7 +12,7 @@ npm run build
 npm run preview -- --host 127.0.0.1
 ```
 
-Buka [http://127.0.0.1:4173](http://127.0.0.1:4173). Pilih gear, lalu tekan **Mulai duel**. Gear melaju sendiri. **A** **D** atau panah kiri kanan mengatur sudut luncur dan menyenggol, **Spasi** mendorong, **E** memicu jurus saat meternya penuh, dan **Esc** menjeda. Di ponsel, gunakan joystick serta tombol **Dorong** dan **Jurus** dalam orientasi lanskap.
+Buka [http://127.0.0.1:4173](http://127.0.0.1:4173). Pilih gear (panah kiri kanan juga bisa), lalu tekan **Mulai duel**. Layar VS bisa dilewati dengan klik atau Enter. Gear melaju sendiri. **A** **D** atau panah kiri kanan mengatur sudut luncur dan menyenggol, **Spasi** mendorong, **E** memicu jurus saat meternya penuh, dan **Esc** menjeda. Di ponsel, gunakan joystick serta tombol **Dorong** dan **Jurus** dalam orientasi lanskap.
 
 Mode offline siap setelah indikator **Siap dimainkan offline** muncul. Riwayat dan pengaturan menggunakan IndexedDB pada profil browser dan alamat situs tersebut.
 

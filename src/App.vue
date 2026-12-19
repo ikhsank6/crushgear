@@ -12,18 +12,11 @@ onMounted(game.boot);
 </script>
 
 <template>
-  <header class="topbar" :hidden="game.state.screen !== 'garage'">
-    <div class="topbar-inner">
-      <a class="brand" href="./" aria-label="Gear Bentur, garasi">
-        <span class="brand-mark" aria-hidden="true"></span><span>GEAR<span class="accent">BENTUR</span></span>
-      </a>
-      <nav aria-label="Menu utama">
-        <button class="nav-button" type="button" @click="menu.open('help')">Kontrol</button>
-        <button class="nav-button" type="button" @click="menu.open('history')">Riwayat</button>
-        <button class="nav-button" type="button" @click="menu.open('settings')">Pengaturan</button>
-      </nav>
-    </div>
-  </header>
+  <nav class="system-menu" aria-label="Menu utama" :hidden="game.state.screen !== 'garage'">
+    <button type="button" @click="menu.open('help')">Kontrol</button>
+    <button type="button" @click="menu.open('history')">Riwayat</button>
+    <button type="button" @click="menu.open('settings')">Pengaturan</button>
+  </nav>
   <GarageView />
   <BattleView />
   <MenuDialog ref="menu" />

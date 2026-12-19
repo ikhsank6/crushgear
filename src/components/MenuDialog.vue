@@ -31,7 +31,7 @@ async function loadHistory() {
       id: match.matchId,
       matchup: (gears[match.playerId]?.name ?? 'Pemain') + ' vs ' + (gears[match.rivalId]?.name ?? 'Lawan'),
       time: dateFormat.format(match.finishedAt),
-      result: (outcomes[match.outcome] ?? 'Selesai') + ' · ' + match.playerScore + ':' + match.rivalScore,
+      result: (outcomes[match.outcome] ?? 'Selesai') + ' ' + match.playerScore + ':' + match.rivalScore,
     }));
   } catch (error) {
     console.warn('Riwayat belum bisa dibaca.', error);
@@ -123,14 +123,14 @@ defineExpose({ open });
           <option value="auto">Otomatis</option><option value="low">Rendah</option><option value="high">Tinggi</option>
         </select></label>
         <label class="setting-row" for="motion">Kurangi efek gerak <input id="motion" v-model="form.reducedMotion" type="checkbox"></label>
-        <button id="save-settings" class="primary" type="submit">Simpan pengaturan</button>
+        <button id="save-settings" class="plate primary" type="submit">Simpan pengaturan</button>
       </form>
       <p id="settings-status" class="status" :class="{ error: state.settingsStatus.error }" role="status">{{ state.settingsStatus.message }}</p>
       <div class="data-actions">
         <button id="reset-data" ref="resetButton" class="text-button danger" type="button" @click="askReset">Hapus data lokal</button>
         <div id="reset-confirm" :hidden="!confirming">
           <p>Hapus riwayat duel dan kembalikan pengaturan ke awal?</p>
-          <button id="confirm-reset" ref="confirmButton" class="secondary danger" type="button" @click="confirmReset">Hapus data</button>
+          <button id="confirm-reset" ref="confirmButton" class="plate secondary danger" type="button" @click="confirmReset">Hapus data</button>
           <button id="cancel-reset" class="text-button" type="button" @click="cancelReset">Batal</button>
         </div>
       </div>

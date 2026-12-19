@@ -1,3 +1,5 @@
+import { reasonLabels } from './config.js';
+
 // Ringkasan duel sebatas yang tampil di layar, supaya Vue hanya memperbarui saat angkanya berubah.
 export function hudSnapshot(view) {
   const last = view.rounds.at(-1);
@@ -23,3 +25,21 @@ export function hudSnapshot(view) {
 export function sameSnapshot(a, b) {
   return Boolean(a && b) && Object.keys(a).every(key => a[key] === b[key]);
 }
+
+// Teks besar di tengah layar: hitung mundur, aba-aba mulai, dan hasil ronde.
+export function announcement(hud, started = false) {
+  if (!hud) return null;
+  if (hud.phase === 'countdown') {
+    return { key: `count-${hud.round}-${hud.countdown}`, title: String(hud.countdown), subtitle: 'Atur sudut luncur', tone: 'count' };
+  }
+  if (hud.phase === 'live') return started ? { key: `go-${hud.round}`, title: 'Mulai!', subtitle: '', tone: 'go' } : null;
+  if (hud.phase !== 'break') return null;
+  const key = `break-${hud.round}`;
+  if (hud.lastWinner === 'draw') return { key, title: 'Seri', subtitle: reasonLabels[hud.lastReason], tone: 'draw' };
+  return {
+    key, title: 'Keluar ring!', tone: hud.lastWinner,
+    subtitle: hud.lastWinner === 'player' ? 'Ronde ini milikmu' : 'Ronde ini milik lawan',
+  };
+}
+
+export const stepGear = (ids, current, delta) => ids[(ids.indexOf(current) + delta + ids.length) % ids.length];
