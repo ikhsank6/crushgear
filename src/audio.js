@@ -21,11 +21,13 @@ export class Sound {
       boost: [75, 190, 0.24, 'sawtooth', 0.11],
       impact: [147, 38, 0.16, 'triangle', 0.23],
       round: [380, 575, 0.31, 'triangle', 0.15],
+      wall: [210, 60, 0.12, 'square', 0.08],
     };
     if (kind === 'impact') {
       if (time - this.lastImpact < 0.12) return;
       this.lastImpact = time;
     }
+    if (!sounds[kind]) return;
     const [from, to, length, type, level] = sounds[kind];
     const oscillator = context.createOscillator();
     const envelope = context.createGain();

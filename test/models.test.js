@@ -45,6 +45,12 @@ for (const id of ['lincah', 'genta', 'nadi']) {
   });
 }
 
+test('the arena model is an oval that fits the simulated ring', async () => {
+  const { min, max } = await glbInfo(modelPath('arena'));
+  for (const x of [max.x, -min.x]) assert.ok(x >= 11.3 && x <= 12.5, 'half length ' + x);
+  for (const z of [max.z, -min.z]) assert.ok(z >= 6.8 && z <= 8, 'half depth ' + z);
+});
+
 test('core models stay well under the download budget', async () => {
   const sizes = await Promise.all(['lincah', 'genta', 'nadi', 'arena'].map(async id => (await readFile(modelPath(id))).length));
   assert.ok(sizes.reduce((sum, size) => sum + size) < 6 * 1024 * 1024);

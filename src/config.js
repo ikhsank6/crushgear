@@ -1,4 +1,5 @@
-export const ARENA_RADIUS = 10.8;
+// Ring lonjong: semua titik berjarak `radius` dari ruas (-halfStraight, 0)–(halfStraight, 0).
+export const RING = { halfStraight: 4.5, radius: 6.8 };
 export const ROUND_SECONDS = 45;
 export const STEP = 1 / 60;
 

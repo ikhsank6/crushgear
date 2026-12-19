@@ -1,16 +1,33 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
-import { gears, STEP } from '../src/config.js';
+import { Sound } from '../src/audio.js';
+import { STEP } from '../src/config.js';
 import { Duel, initPhysics } from '../src/game.js';
-import { matchResult, outsideArena, roundResult } from '../src/rules.js';
+import { bounceOffWall, matchResult, ringWall, roundResult } from '../src/rules.js';
 
 before(initPhysics);
 
-test('ring-out requires the entire oriented body to leave the arena', () => {
-  const car = { halfWidth: 0.98, rear: 1.24, front: 1.72 };
-  assert.equal(outsideArena({ x: 0, z: 11.5 }, 0, car), false);
-  assert.equal(outsideArena({ x: 0, z: 12.1 }, 0, car), true);
-  assert.equal(outsideArena({ x: 0, z: 11.9 }, Math.PI / 2, car), true);
+const wallSpec = { halfWidth: 1, rear: 1, front: 2 };
+
+test('the oval wall reports how deep a gear pushes into it', () => {
+  assert.equal(ringWall({ x: 0, z: 0 }, 0, wallSpec), null);
+  const side = ringWall({ x: 0, z: 6 }, 0, wallSpec);
+  assert.ok(Math.abs(side.depth - 1.2) < 0.001);
+  assert.ok(Math.abs(side.nz - 1) < 0.001);
+  const end = ringWall({ x: 10, z: 0 }, Math.PI / 2, wallSpec);
+  assert.ok(Math.abs(end.depth - 0.766) < 0.01);
+  assert.ok(end.nx > 0.98);
+});
+
+test('walls reflect outward velocity only', () => {
+  assert.deepEqual(bounceOffWall({ x: 0, z: 10 }, { nx: 0, nz: 1 }), { x: 0, z: -5.5 });
+  assert.deepEqual(bounceOffWall({ x: 0, z: -3 }, { nx: 0, nz: 1 }), { x: 0, z: -3 });
+});
+
+test('a sound without a recipe is ignored', () => {
+  const sound = new Sound();
+  sound.context = { state: 'running', currentTime: 0 };
+  assert.doesNotThrow(() => sound.play('unknown'));
 });
 
 test('round decisions prioritize KO and ring-out over remaining HP', () => {

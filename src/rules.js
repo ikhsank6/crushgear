@@ -1,13 +1,26 @@
-import { ARENA_RADIUS } from './config.js';
+import { RING } from './config.js';
 
-export function outsideArena({ x, z }, yaw, { halfWidth, rear, front }) {
+// Titik terdalam (empat sudut dan moncong) yang menembus dinding, beserta normal ke luarnya.
+export function ringWall({ x, z }, yaw, { halfWidth, rear, front }) {
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
-  const localX = -x * cos + z * sin;
-  const localZ = -x * sin - z * cos;
-  const nearestX = Math.max(-halfWidth, Math.min(halfWidth, localX));
-  const nearestZ = Math.max(-rear, Math.min(front, localZ));
-  return Math.hypot(localX - nearestX, localZ - nearestZ) > ARENA_RADIUS;
+  let deepest = null;
+  for (const [side, ahead] of [[-halfWidth, -rear], [halfWidth, -rear], [-halfWidth, front], [halfWidth, front], [0, front]]) {
+    const px = x + cos * side + sin * ahead;
+    const pz = z - sin * side + cos * ahead;
+    const dx = px - Math.max(-RING.halfStraight, Math.min(RING.halfStraight, px));
+    const distance = Math.hypot(dx, pz);
+    const depth = distance - RING.radius;
+    if (depth > 0 && (!deepest || depth > deepest.depth)) deepest = { depth, nx: dx / distance, nz: pz / distance };
+  }
+  return deepest;
+}
+
+export function bounceOffWall({ x, z }, { nx, nz }, restitution = 0.55) {
+  const outward = x * nx + z * nz;
+  if (outward <= 0) return { x, z };
+  const change = (1 + restitution) * outward;
+  return { x: x - change * nx, z: z - change * nz };
 }
 
 export function roundResult(player, rival, remaining) {

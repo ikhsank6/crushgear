@@ -137,7 +137,7 @@ export function useGame() {
     const matchId = globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
     currentRecord = undefined;
     duel = new Duel(player, rival, (kind, data) => {
-      if (kind === 'impact') graphics.impact(data);
+      if (kind === 'impact' || kind === 'wall') graphics.impact(data);
       if (kind === 'finish') finish(matchId);
       else sound.play(kind, kind === 'impact' ? 0.5 + data.strength * 0.5 : 1);
     });

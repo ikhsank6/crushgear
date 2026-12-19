@@ -77,18 +77,40 @@ def plate(name, points, bottom, top, surface, bevel=0.025):
     return finish(obj, name, surface, bevel)
 
 
-def ring(name, radius, width, z, surface, segments=96):
-    vertices = [
-        (r * cos(i * 2 * pi / segments), r * sin(i * 2 * pi / segments), z)
-        for r in (radius - width, radius)
-        for i in range(segments)
+# Ring lonjong; angkanya harus sama dengan RING di src/config.js.
+HALF_STRAIGHT = 4.5
+RING_RADIUS = 6.8
+
+
+def oval(radius, steps=40):
+    """Outline of a stadium shape: two half circles joined by straight sides, counter-clockwise."""
+    points = []
+    for end, start in ((1, -pi / 2), (-1, pi / 2)):
+        for i in range(steps + 1):
+            angle = start + i * pi / steps
+            points.append((end * HALF_STRAIGHT + radius * cos(angle), radius * sin(angle)))
+    return points
+
+
+def band(name, inner, outer, bottom, top, surface):
+    """Closed oval strip between two radii: walls, rails and lane lines."""
+    a, b = oval(inner), oval(outer)
+    count = len(a)
+    vertices = [(x, y, z) for points, z in ((a, bottom), (b, bottom), (b, top), (a, top)) for x, y in points]
+    faces = [
+        (layer * count + i, layer * count + (i + 1) % count,
+         (layer + 1) % 4 * count + (i + 1) % count, (layer + 1) % 4 * count + i)
+        for layer in range(4) for i in range(count)
     ]
-    faces = [(i, i + segments, (i + 1) % segments + segments, (i + 1) % segments) for i in range(segments)]
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(vertices, [], faces)
-    obj = bpy.data.objects.new(name, mesh)
-    obj.data.materials.append(surface)
-    bpy.context.collection.objects.link(obj)
+    return mesh_object(name, vertices, faces, surface)
+
+
+def glow(name, hex_color, strength):
+    surface = material(name, hex_color, 0.1, 0.35)
+    shader = surface.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Emission Color"].default_value = shader.inputs["Base Color"].default_value
+    shader.inputs["Emission Strength"].default_value = strength
+    return surface
 
 
 def reset():
@@ -422,37 +444,56 @@ def vehicle(name):
 
 def arena():
     reset()
-    base = material("Steel base", "#202831", 0.42)
-    surface = material("Scuffed blue steel", "#334653", 0.23, 0.57)
-    paint = material("Muted track paint", "#4b6470", 0.12)
-    dark = material("Black warning paint", "#202a29", 0.15)
-    lime = material("Warning paint", "#c5db5e", 0.08)
-    metal = material("Rim fasteners", "#84949f", 0.62)
-    cylinder("Bench platter", (0, 0, -0.37), 10.8, 0.60, base, vertices=96, bevel=0.075)
-    cylinder("Duel surface", (0, 0, -0.08), 10.77, 0.16, surface, vertices=96, bevel=0.022)
-    ring("Outer border", 10.77, 0.49, 0.012, dark)
-    ring("Inner perimeter", 10.22, 0.052, 0.012, lime)
-    ring("Center target", 2.1, 0.045, 0.012, paint)
-    ring("Outer track marker", 7.4, 0.023, 0.012, paint)
-    for index in range(40):
-        angle = index * pi / 20
-        stripe = box("Perimeter warning stripe", (10.52 * cos(angle), 10.52 * sin(angle), 0.013),
-                     (0.44, 0.22, 0.012), lime, 0.008)
-        stripe.rotation_euler.z = angle + 0.31
-    for index in range(16):
-        angle = (index + 0.5) * pi / 8
-        cylinder("Steel fastener", (9.96 * cos(angle), 9.96 * sin(angle), 0.016), 0.095, 0.026, metal,
-                 vertices=6, bevel=0.007)
-    for index in range(4):
-        angle = index * pi / 2
-        for offset in (-0.17, 0.17):
-            mark = box("Starting grid mark", (4.95 * cos(angle) - offset * sin(angle),
-                                               4.95 * sin(angle) + offset * cos(angle), 0.012),
-                       (0.68, 0.055, 0.011), paint, 0.005)
-            mark.rotation_euler.z = angle
-    for index in range(2):
-        mark = box("Center crosshair", (0, 0, 0.013), (0.065, 0.82, 0.01), paint, 0.004)
-        mark.rotation_euler.z = index * pi / 2
+    base = material("Ring base", "#1c2330", 0.5)
+    floor = material("Ring floor", "#3a4d63", 0.3, 0.55)
+    infield = material("Ring infield", "#2c3d52", 0.3, 0.55)
+    wall = material("Ring wall", "#27365a", 0.55, 0.35)
+    steel = material("Ring steel", "#8b98a8", 0.75, 0.32)
+    lane = material("Lane yellow", "#e8c13d", 0.15, 0.45)
+    paint = material("Lane white", "#c5d3df", 0.1, 0.5)
+    crest = material("Crest red", "#c8404a", 0.2, 0.45)
+    neon = glow("Rim neon", "#7fa8ff", 1.6)
+    lamp = glow("Lamp lime", "#d7f36c", 2.0)
+
+    plate("Ring platter", oval(RING_RADIUS + 0.75), -0.65, -0.1, base, 0.07)
+    plate("Ring floor", oval(RING_RADIUS + 0.05), -0.12, 0.0, floor, 0)
+    plate("Ring infield", oval(RING_RADIUS - 3.3), 0.0, 0.006, infield, 0)
+
+    # Dinding rendah dengan bibir baja dan garis neon.
+    band("Ring wall", RING_RADIUS, RING_RADIUS + 0.34, -0.05, 0.45, wall)
+    band("Wall cap", RING_RADIUS - 0.02, RING_RADIUS + 0.36, 0.45, 0.52, steel)
+    band("Wall neon", RING_RADIUS + 0.12, RING_RADIUS + 0.22, 0.52, 0.56, neon)
+
+    band("Outer lane", RING_RADIUS - 0.95, RING_RADIUS - 0.83, 0.0, 0.012, lane)
+    band("Inner lane", RING_RADIUS - 3.3, RING_RADIUS - 3.18, 0.006, 0.018, lane)
+    band("Middle lane", RING_RADIUS - 2.1, RING_RADIUS - 2.06, 0.0, 0.01, paint)
+
+    # Lambang tengah: belah ketupat dengan dua sayap panah.
+    plate("Crest diamond", [(0, -1.5), (1.15, 0), (0, 1.5), (-1.15, 0)], 0.006, 0.022, crest, 0)
+    plate("Crest core", [(0, -0.7), (0.54, 0), (0, 0.7), (-0.54, 0)], 0.022, 0.03, paint, 0)
+    for side in (-1, 1):
+        plate("Crest wing", [(side * 1.35, -1.15), (side * 2.5, 0), (side * 1.35, 1.15), (side * 1.8, 0)],
+              0.006, 0.02, lane, 0)
+        for offset in (-0.45, 0.45):
+            box("Launch mark", (side * 4.9, offset, 0.016), (1.0, 0.09, 0.012), paint, 0.004)
+
+    # Dua palang tinggi di atas lintasan. Hiasan saja, gear lewat di bawahnya.
+    for x in (-2.7, 2.7):
+        reach = RING_RADIUS + 0.56
+        for side in (-1, 1):
+            box("Gantry post", (x, side * reach, 0.95), (0.24, 0.24, 2.3), steel, 0.035)
+            cylinder("Gantry lamp", (x, side * reach, 2.2), 0.19, 0.2, lamp, vertices=8, bevel=0.02)
+        for z in (1.72, 2.02):
+            box("Gantry beam", (x, 0, z), (0.08, reach * 2, 0.08), steel, 0.012)
+        for index in range(12):
+            y = -reach + reach * 2 * (index + 0.5) / 12
+            strut = box("Gantry strut", (x, y, 1.87), (0.05, 0.05, 0.42), steel, 0.006)
+            strut.rotation_euler.x = 0.9 if index % 2 else -0.9
+
+    for index in range(14):
+        along = -HALF_STRAIGHT + index % 7 * HALF_STRAIGHT / 3
+        side = 1 if index < 7 else -1
+        box("Side lamp", (along, side * (RING_RADIUS + 0.62), -0.02), (0.34, 0.16, 0.12), lamp, 0.02)
     export("arena")
 
 

@@ -191,7 +191,7 @@ export class Graphics {
     this.garageCamera.fov = aspect > 1.22 ? 34 : 37 / Math.max(0.85, aspect);
     this.garageCamera.updateProjectionMatrix();
 
-    const viewHeight = Math.max(21.2, 23.3 / aspect);
+    const viewHeight = Math.max(17, 25.5 / aspect);
     this.battleCamera.left = -viewHeight * aspect / 2;
     this.battleCamera.right = viewHeight * aspect / 2;
     this.battleCamera.top = viewHeight / 2;

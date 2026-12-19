@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { ARENA_RADIUS, gears, ROUND_SECONDS, STEP } from './config.js';
-import { matchResult, outsideArena, roundResult } from './rules.js';
+import { gears, ROUND_SECONDS, STEP } from './config.js';
+import { bounceOffWall, matchResult, ringWall, roundResult } from './rules.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const wrapAngle = value => Math.atan2(Math.sin(value), Math.cos(value));
@@ -76,15 +76,36 @@ function driveCar(car, { steer, drive, boost }, onEvent) {
   return nextVelocity;
 }
 
+// Dinding dihitung sendiri (bukan collider) supaya gear cepat tidak bisa menembusnya.
+function containCar(car, onEvent) {
+  const wall = ringWall(car.body.translation(), car.yaw, car.spec);
+  if (!wall) return;
+  const velocity = car.body.linvel();
+  const outward = velocity.x * wall.nx + velocity.z * wall.nz;
+  if (outward > 0) {
+    const next = bounceOffWall(velocity, wall);
+    car.body.setLinvel({ x: next.x, y: 0, z: next.z }, true);
+    if (car.speed > 0 && Math.hypot(next.x, next.z) > 0.5) {
+      car.yaw = Math.atan2(next.x, next.z);
+      rotate(car);
+    }
+    if (outward > 2.5) {
+      const { x, z } = car.body.translation();
+      onEvent('wall', { x: x + wall.nx, z: z + wall.nz, strength: Math.min(1, outward / 12) });
+    }
+  }
+  // Setelah berbalik arah, sudut lain bisa menembus: ukur ulang lalu geser masuk.
+  const after = ringWall(car.body.translation(), car.yaw, car.spec);
+  if (!after) return;
+  const { x, y, z } = car.body.translation();
+  car.body.setTranslation({ x: x - after.nx * after.depth, y, z: z - after.nz * after.depth }, true);
+}
+
 function rivalInput(ai, player, time) {
   const a = ai.body.translation();
   const p = player.body.translation();
-  const edgeDistance = Math.hypot(a.x, a.z);
-  if (edgeDistance > ARENA_RADIUS - 2.2) ai.recovering = true;
-  if (edgeDistance < ARENA_RADIUS - 4.4) ai.recovering = false;
-  const approach = Math.sin(time * 1.4) * (ai.recovering ? 0 : 0.65);
-  const dx = ai.recovering ? -a.x : p.x - a.x + approach;
-  const dz = ai.recovering ? -a.z : p.z - a.z;
+  const dx = p.x - a.x + Math.sin(time * 1.4) * 0.65;
+  const dz = p.z - a.z;
   const angle = wrapAngle(Math.atan2(dx, dz) - ai.yaw);
   const distance = Math.hypot(dx, dz);
   const facing = Math.abs(angle);
@@ -92,7 +113,7 @@ function rivalInput(ai, player, time) {
   return {
     steer: clamp(angle * 1.6, -1, 1),
     drive,
-    boost: !ai.recovering && facing < 0.27 && distance > 3.6 && distance < 6.3 && Math.sin(time * 2.4) > 0.15,
+    boost: facing < 0.27 && distance > 3.6 && distance < 6.3 && Math.sin(time * 2.4) > 0.15,
   };
 }
 
@@ -169,9 +190,7 @@ export class Duel {
     this.world.step();
     this.handleImpact(p, r, a, b);
 
-    for (const car of [this.player, this.rival]) {
-      car.out = outsideArena(car.body.translation(), car.yaw, car.spec);
-    }
+    for (const car of [this.player, this.rival]) containCar(car, this.onEvent);
     const result = roundResult(this.player, this.rival, this.remaining);
     if (!result) return;
     this.rounds.push(result);
