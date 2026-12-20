@@ -7,7 +7,7 @@ import { makeStageFx } from './garage-stage.js';
 import { GARAGE_SPIN_RATE, moveWeapons, weaponNodes } from './weapons.js';
 import { JurusEffects } from './effects.js';
 import { spirits, SUMMON } from './jurus.js';
-import { joltPose, RUSH, rushPose } from './rush.js';
+import { castWidth, joltPose, RUSH, rushPose } from './rush.js';
 import { OPENING, OpeningShow } from './opening.js';
 import { useSpiritModels } from './spirit-models.js';
 import { Spirits } from './spirits.js';
@@ -845,14 +845,16 @@ export class Graphics {
     const sz = fx * turn;
     const { clientWidth: width, clientHeight: height } = this.canvas;
     const aspect = width / height || 1;
-    const fit = Math.max(1, 1.6 / aspect);
+    // Pemilik gear berdiri di kolom kiri; aksinya dibingkai di ruang yang tersisa.
+    const cast = castWidth(width, height);
+    const fit = Math.max(1, 1.6 / ((width - cast) / height || 1));
+    const aside = amount => this.cutCamera.setViewOffset(width, height, -cast / 2 * amount, 0, width, height);
 
     this.cutCamera.aspect = aspect;
-    this.cutCamera.updateProjectionMatrix();
     if (cutin.phase === 'rush') {
-      // Dari samping supaya kedua gear terlihat. Titik pandang rendah mengangkat gear ke atas
-      // layar, di atas potret pemilik gear yang muncul di bawah.
-      const middle = new THREE.Vector3((car.x + other.x) / 2, -1.6, (car.z + other.z) / 2);
+      aside(1);
+      // Dari samping supaya kedua gear terlihat.
+      const middle = new THREE.Vector3((car.x + other.x) / 2, 0, (car.z + other.z) / 2);
       const distance = (9 + gap * 0.9) * fit;
       const shake = this.shake > 0.002 ? Math.sin(performance.now() / 20) * this.shake : 0;
       this.cutCamera.position.set(middle.x + sx * distance + shake, 4.6 + gap * 0.2, middle.z + sz * distance);
@@ -872,6 +874,8 @@ export class Graphics {
     const wideAim = new THREE.Vector3((car.x + other.x) / 2, 2.2, (car.z + other.z) / 2);
     const t = Math.min(1, Math.max(0, (since - SUMMON.rise) / 0.35));
     const blend = t * t * (3 - 2 * t);
+    // Saat roh menyerang, pemilik gear sudah menghilang: aksi kembali ke tengah layar.
+    aside(1 - blend);
 
     this.cutCamera.position.lerpVectors(close, wide, blend);
     this.cutCamera.lookAt(closeAim.lerp(wideAim, blend));

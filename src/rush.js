@@ -32,3 +32,7 @@ export function joltPose(progress) {
   const k = clamp((progress - RUSH.contact) / (1 - RUSH.contact));
   return { along: Math.sin(Math.PI * k) * 0.9, lift: Math.sin(Math.PI * clamp(k * 2)) * 0.35 };
 }
+
+// Lebar kolom pemilik gear di layar lebar. Kamera menggeser aksi sejauh setengahnya, jadi
+// keduanya tidak pernah bertumpuk. Harus sama dengan --cast di JurusCutin.vue.
+export const castWidth = (width, height) => (width > height ? Math.min(380, Math.max(170, width * 0.28)) : 0);

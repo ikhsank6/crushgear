@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { joltPose, RUSH, rushPose } from '../src/rush.js';
+import { castWidth, joltPose, RUSH, rushPose } from '../src/rush.js';
 
 test('the attacker pulls back, dashes into the rival, then returns to its spot', () => {
   const reach = 3;
@@ -21,4 +21,11 @@ test('the rival only jolts once the blow lands, then settles', () => {
   assert.equal(joltPose(RUSH.contact - 0.01).along, 0);
   assert.ok(joltPose(RUSH.contact + 0.15).along > 0.4);
   assert.ok(Math.abs(joltPose(1).along) < 0.001);
+});
+
+test('on wide screens the pilot takes a side column and leaves the rest to the action', () => {
+  assert.equal(Math.round(castWidth(844, 390)), 236);
+  assert.equal(castWidth(1512, 827), 380, 'the column keeps growing on a big screen');
+  assert.equal(castWidth(560, 400), 170);
+  assert.equal(castWidth(390, 664), 0, 'portrait has no side column');
 });

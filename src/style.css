@@ -578,7 +578,7 @@ kbd {
 }
 
 /* Adegan jurus. */
-.jurus-cutin { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.jurus-cutin { --cast: clamp(170px, 28vw, 380px); position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .speed-lines {
   position: absolute;
   inset: -12%;
@@ -622,6 +622,10 @@ kbd {
   text-transform: uppercase;
   white-space: nowrap;
   animation: pulse .4s steps(2, jump-none) infinite;
+}
+/* Layar lebar: petunjuk bertahan di bawah ruang aksi, tidak di atas roh. */
+@media (min-aspect-ratio: 101/100) {
+  .guard-hint { left: calc(var(--cast) + 10px); top: auto; bottom: 8vh; translate: none; padding-inline: 12px; font-size: clamp(0.95rem, 2.1vw, 2rem); }
 }
 .calm .speed-lines, .calm .letterbox { display: none; }
 .flash { position: absolute; inset: 0; pointer-events: none; background: #fff; opacity: 0; animation: flash .34s ease-out; }

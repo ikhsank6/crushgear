@@ -270,4 +270,33 @@ const pilot = computed(() => pilots[props.id]);
     animation: none;
   }
 }
+
+/* Layar lebar: pemilik gear berdiri di kolom kiri, tidak menimpa terjangan atau rohnya. Kamera
+   menggeser aksi ke kanan (castWidth di rush.js). Sisi kanan dibiarkan untuk tombol Dorong. */
+@media (min-aspect-ratio: 101/100) {
+  .cutin-cast, .cutin-cast.from-rival {
+    inset: 7vh auto 7vh 0;
+    width: var(--cast);
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    padding: 0 0 0 max(8px, env(safe-area-inset-left));
+  }
+  .cutin-bubble-wrap, .from-rival .cutin-bubble-wrap { order: 1; flex: 0 0 auto; max-width: none; margin: 0 8px 6px 0; text-align: left; }
+  .cutin-pilot-wrap { order: 2; flex: 0 1 auto; width: 100%; height: min(46vh, 390px); min-height: 0; margin: 0; }
+  .from-rival .cutin-pilot-wrap { animation-name: pilot-slam; }
+  .from-rival .cutin-pilot { transform: none; }
+  .cutin-bubble, .from-rival .cutin-bubble {
+    padding: clamp(8px, 1.3vw, 16px) clamp(10px, 1.5vw, 20px);
+    box-shadow: 0 0 0 3px #070a14, 6px 6px 0 color-mix(in srgb, var(--gear) 85%, #000);
+    transform: skewX(-5deg) rotate(-1deg);
+  }
+  .cutin-bubble::before, .cutin-bubble::after { display: none; }
+  .cutin-nametag, .from-rival .cutin-nametag { margin: 0 0 -6px 8px; transform: skewX(-12deg) rotate(-2deg); }
+  .cutin-line, .from-rival .cutin-line { font-size: clamp(0.72rem, 1.3vw, 1rem); transform: skewX(5deg); }
+  .cutin-jurus, .from-rival .cutin-jurus { font-size: clamp(1.2rem, 2.8vw, 2.6rem); white-space: normal; transform: skewX(5deg); }
+  /* Animasi dikurangi: kamera tidak digeser, jadi cukup dialognya di pojok atas. */
+  .calm .cutin-pilot-wrap { display: none; }
+  .calm .cutin-cast { justify-content: flex-start; }
+}
 </style>
