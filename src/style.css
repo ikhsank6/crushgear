@@ -155,6 +155,7 @@ kbd {
 }
 
 /* Garasi: roda gear di kiri, gear di atas podium di tengah, keterangan di kanan. */
+.stage-mark { grid-area: stage; min-height: 0; pointer-events: none; }
 .garage {
   position: relative;
   isolation: isolate;
@@ -825,7 +826,7 @@ select { background: var(--panel-2); color: var(--text); border: 2px solid var(-
 
 /* Layar pendek (ponsel lanskap): panel samping dipadatkan, dua tombol aksi berjajar. */
 @media (max-height: 540px) and (orientation: landscape) {
-  .garage { gap: 4px 8px; grid-template-columns: 150px minmax(0, 1fr) minmax(236px, 280px); padding-block: 8px; }
+  .garage { gap: 4px 8px; grid-template-columns: 150px minmax(0, 1fr) minmax(236px, 280px); padding-block: 8px; height: 100vh; height: 100dvh; min-height: 0; }
   .wheel { --s0: 74px; --gap: 3px; }
   .wheel::before { left: 14px; width: 14px; height: 18px; }
   .gear-card { --x: 54px; border-width: 2px; }
@@ -915,46 +916,77 @@ select { background: var(--panel-2); color: var(--text); border: 2px solid var(-
 }
 
 /* Layar tegak: panggung di atas, lalu baki slot, lalu panel. */
-/* Layar tegak: podium di atas, roda jadi baris yang bisa digeser, lalu keterangan. */
+/* Layar tegak: satu layar penuh tanpa gulir. Gear mengisi sisa tinggi, roda jadi baris yang bisa
+   digeser, dan "Lihat jurus" berdampingan dengan "Mulai duel". */
 @media (max-aspect-ratio: 1/1) {
   .garage {
-    grid-template: "top" auto "stage" clamp(230px, 34vh, 420px) "wheel" auto "info" auto / minmax(0, 1fr);
-    align-content: start;
-    padding-inline: 12px;
-    padding-bottom: calc(92px + env(safe-area-inset-bottom));
-    overflow-y: auto;
+    grid-template:
+      "top top" auto
+      "stage stage" minmax(0, 1fr)
+      "wheel wheel" auto
+      "hero hero" auto
+      "gauges gauges" auto
+      "level level" auto
+      "extras launch" auto / auto minmax(0, 1fr);
+    gap: 6px 10px;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
   }
-  .topbar { flex-wrap: wrap; row-gap: 6px; padding-right: 0; }
-  /* Logo sebaris dengan tombol menu di kanan, chip turun ke baris berikutnya. */
-  .topbar > h1.game-logo { width: 100%; justify-content: flex-start; }
+  /* Isi keterangan diletakkan langsung di grid supaya tiap bagian punya barisnya. */
+  .info { display: contents; }
+  .topbar { padding-right: 150px; gap: 8px; }
+  .topbar > h1.game-logo img { height: 44px; }
   .chip { min-height: 30px; font-size: .7rem; padding-inline: 8px; gap: 8px; }
-  .offline-status { flex: 0 1 auto; }
-  .wheel { --s0: 72px; min-width: 0; }
+  .offline-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wheel { min-width: 0; }
   .wheel::before { display: none; }
-  .roster { position: static; display: flex; justify-content: safe center; align-items: center; gap: 8px; overflow-x: auto; padding: 8px 6px; scrollbar-width: none; }
-  .gear-card, .gear-card[data-at] { position: relative; left: auto; top: auto; flex: 0 0 auto; width: 58px; height: 58px; visibility: visible; }
-  .gear-card[aria-pressed="true"] { width: 72px; height: 72px; box-shadow: 0 0 0 3px rgba(255, 255, 255, .85); }
+  .roster { position: static; display: flex; justify-content: safe center; align-items: center; gap: 8px; overflow-x: auto; padding: 4px 6px; scrollbar-width: none; }
+  .gear-card, .gear-card[data-at] { position: relative; left: auto; top: auto; flex: 0 0 auto; width: 50px; height: 50px; visibility: visible; }
+  .gear-card[aria-pressed="true"] { width: 62px; height: 62px; box-shadow: 0 0 0 3px rgba(255, 255, 255, .85); }
   .card-element { font-size: .65rem; }
-  .info { gap: 8px; text-align: center; }
-  .hero-in { justify-items: center; gap: 3px; }
-  .gear-type { font-size: 1.1rem; }
-  .gear-name { margin-top: -3px; font-size: clamp(2.4rem, 12vw, 3.6rem); }
-  .element { font-size: .82rem; }
-  .gear-story { display: none; }
-  .gauges { justify-content: center; }
-  .gauge { width: 76px; }
-  .gauge-steering { width: 88px; }
-  .gauge-label { font-size: .7rem; }
-  .gauge-score { font-size: 1.15rem; }
-  .level-box { align-self: center; }
+  .hero { grid-area: hero; min-width: 0; }
+  .hero-in { grid-auto-flow: column; justify-content: center; align-items: center; gap: 10px; text-align: center; }
+  .gear-type, .gear-story { display: none; }
+  .gear-name { margin: 0; font-size: clamp(2rem, 10vw, 3.4rem); }
+  .element { font-size: .8rem; }
+  .gauges { grid-area: gauges; justify-content: center; }
+  .gauge { width: 68px; gap: 0; }
+  .gauge-steering { width: 76px; }
+  .gauge-label { font-size: .64rem; }
+  .gauge-score { font-size: 1.1rem; }
+  .gauge-score small { font-size: .68rem; }
+  .level-box { grid-area: level; justify-self: center; align-self: auto; padding: 3px; }
   .level-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .extras { justify-content: center; }
+  .extras { grid-area: extras; align-items: center; justify-content: center; }
   .count { display: none; }
-  .jurus-preview { grid-auto-flow: column; align-items: center; width: auto; min-height: 46px; padding: 4px 18px 4px 6px; rotate: 0deg; box-shadow: none; border-radius: 12px; font-size: 1.1rem; }
+  .jurus-preview { grid-auto-flow: column; align-items: center; width: auto; min-height: 52px; padding: 4px 14px 4px 6px; gap: 8px; rotate: 0deg; box-shadow: none; border-radius: 12px; font-size: 1rem; white-space: nowrap; }
   .jurus-preview .jurus-badge { width: 36px; height: 36px; border-radius: 9px; font-size: 1.2rem; }
-  /* Aksi utama selalu di bawah jempol, tidak menimpa gear. */
-  .launch { position: fixed; z-index: 5; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); margin-inline: auto; width: min(100% - 48px, 320px); }
-  .launch .plate.play { min-height: 58px; font-size: 1.8rem; }
+  .launch { grid-area: launch; align-self: center; width: 100%; }
+  .launch .plate.play { min-height: 54px; font-size: 1.55rem; gap: 6px; white-space: nowrap; }
+}
+@media (max-aspect-ratio: 1/1) and (max-width: 359px) {
+  .launch .plate.play { font-size: 1.2rem; padding-inline: 8px; }
+  .jurus-preview { font-size: .9rem; padding-right: 10px; }
+  .jurus-preview .jurus-badge { width: 30px; height: 30px; }
+}
+/* Ponsel sempit: rekor duel tetap bisa dibuka lewat tombol Riwayat. */
+@media (max-aspect-ratio: 1/1) and (max-width: 379px) {
+  .record { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* Ponsel pendek (bilah browser memakan tinggi): semua bagian dirapatkan. */
+@media (max-aspect-ratio: 1/1) and (max-height: 620px) {
+  .garage { gap: 4px 10px; }
+  .gear-card, .gear-card[data-at] { width: 44px; height: 44px; }
+  .gear-card[aria-pressed="true"] { width: 52px; height: 52px; }
+  .gear-name { font-size: 1.8rem; }
+  .gauge { width: 58px; }
+  .gauge-steering { width: 64px; }
+  .gauge-label { font-size: .56rem; }
+  .gauge-score { font-size: .95rem; }
+  .jurus-preview { min-height: 46px; }
+  .launch .plate.play { min-height: 48px; font-size: 1.35rem; }
 }
 @media (max-width: 600px) {
   .hud { gap: 6px; }

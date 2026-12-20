@@ -427,15 +427,21 @@ export class Graphics {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.garageCamera.aspect = aspect;
-    // Di layar tegak panggung punya tinggi tetap (lihat .garage di style.css). Gear diletakkan
-    // di tengahnya dan lebarnya dibatasi supaya tidak meluber ke roda gear.
-    const stage = Math.min(420, Math.max(230, window.innerHeight * 0.34));
+    // Di layar tegak gear diletakkan di tengah ruang panggung (tingginya mengikuti sisa layar)
+    // dan ukurannya dibatasi oleh ruang itu supaya tidak meluber ke roda gear.
+    const mark = this.canvas.closest?.('.garage')?.querySelector('[data-stage]');
+    if (mark && mark !== this.stageMark) {
+      this.stageMark = mark;
+      this.resize.observe(mark);
+    }
+    const stage = mark?.offsetHeight || height * 0.34;
+    const middle = mark?.offsetHeight ? mark.offsetTop + stage * 0.58 : 100 + stage / 2;
     // Layar pendek memakai sudut lebih lebar karena roda dan keterangan mengapit panggung.
     this.garageCamera.fov = aspect >= 1
       ? (height < 540 ? 31 : 27.5)
       : Math.atan((2.7 * height) / (9.6 * Math.min(width, stage * 1.6))) * 360 / Math.PI;
     if (aspect >= 1) this.garageCamera.setViewOffset(width, height, width * (height < 540 ? 0.085 : 0.05), height * 0.07, width, height);
-    else this.garageCamera.setViewOffset(width, height, 0, height * 0.5 - (100 + stage / 2), width, height);
+    else this.garageCamera.setViewOffset(width, height, 0, height * 0.5 - middle, width, height);
     this.garageCamera.updateProjectionMatrix();
 
     this.battleCamera.aspect = aspect;

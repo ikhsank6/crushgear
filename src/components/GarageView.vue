@@ -75,6 +75,8 @@ watch(() => [state.garageSerial, state.settingsStatus], loadRecord);
 <template>
   <main id="garage" class="garage" :hidden="state.screen !== 'garage'" :style="{ '--gear': gear.color }">
     <div id="garage-slot" ref="slot" class="showcase" aria-hidden="true"></div>
+    <!-- Menandai ruang panggung: di layar tegak gear 3D diletakkan tepat di sini. -->
+    <div class="stage-mark" data-stage aria-hidden="true"></div>
 
     <header class="topbar">
       <GameLogo id="game-title" variant="garage" tabindex="-1" />
