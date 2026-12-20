@@ -1,9 +1,12 @@
-// Roh penjaga yang muncul saat jurus: ksatria pedang, naga, banteng petir, burung phoenix, belalang, dan serigala badai.
+// Roh penjaga yang muncul saat jurus.
 // Semua gerak dihitung dari waktu sejak dipanggil, jadi ikut berhenti saat duel dijeda.
 import * as THREE from 'three';
 import { SUMMON } from './jurus.js';
+import { blackDragonPath, makeBlackDragon, makeVoidImpact, poseBlackDragon } from './blackdragon.js';
 import { jagged, zigzag } from './bolt.js';
 import { makeBull, poseBull } from './bull.js';
+import { makeFx } from './spirit-fx.js';
+import { model } from './spirit-models.js';
 import { makeMantis, makeSawSlash, poseMantis } from './mantis.js';
 import { makeStorm, poseStorm } from './storm.js';
 import { makeWolf, makeWolfStorm, poseWolf } from './wolf.js';
@@ -43,6 +46,43 @@ function spirit(color, fade, rim = 0xffffff) {
     transparent: true,
     side: THREE.DoubleSide,
   });
+}
+
+// Bahan untuk mesh Blender: logam dan kulit yang memantulkan cahaya arena, tepinya menyala warna
+// roh. Warna titik membawa bayangan lipatan yang dipanggang di Blender.
+function surface(color, { metalness = 0.3, roughness = 0.45, rim = color, strength = 0.7, glow = 0.1 } = {}) {
+  const material = new THREE.MeshStandardMaterial({
+    color, metalness, roughness, vertexColors: true, transparent: true, side: THREE.DoubleSide,
+    emissive: color, emissiveIntensity: glow,
+  });
+  // Cut-in menggelapkan arena lewat exposure; roh tidak ikut digelapkan.
+  material.toneMapped = false;
+  const uniforms = { rimColor: { value: new THREE.Color(rim) }, rimStrength: { value: strength } };
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.fragmentShader = 'uniform vec3 rimColor;\nuniform float rimStrength;\n' + shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += rimColor * rimStrength * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);`);
+  };
+  material.customProgramCacheKey = () => 'spirit-surface';
+  return material;
+}
+
+function skins(base, hot, glow) {
+  const white = new THREE.Color(0xffffff);
+  const bright = base.clone().lerp(white, 0.45);
+  return {
+    body: surface(base.clone().multiplyScalar(0.55), { metalness: 0.5, roughness: 0.48, rim: bright }),
+    dark: surface(base.clone().multiplyScalar(0.09), { metalness: 0.55, roughness: 0.5, rim: base, strength: 0.6 }),
+    gold: surface(new THREE.Color(0xd99a1e), { metalness: 0.85, roughness: 0.26, rim: 0xffe9a8, strength: 0.45, glow: 0.14 }),
+    red: surface(new THREE.Color(0xb3121f), { metalness: 0.3, roughness: 0.38, rim: 0xff9a5c }),
+    white: surface(new THREE.Color(0xc9d0e4), { metalness: 0.35, roughness: 0.32, rim: bright, strength: 0.5 }),
+    stone: surface(new THREE.Color(0x6d7288), { metalness: 0.1, roughness: 0.85, strength: 0.3 }),
+    leaf: surface(new THREE.Color(0x9bdc2a), { metalness: 0.2, roughness: 0.4, rim: 0xfff7a0, glow: 0.3 }),
+    hot,
+    glow,
+  };
 }
 
 // Garis tepi tinta: salinan sisi belakang yang sedikit lebih besar. Hanya untuk bentuk dasar yang
@@ -87,7 +127,7 @@ function palette(color, fade) {
     material.userData.ink = ink;
     return material;
   };
-  return {
+  const colors = {
     body: solid(base, fade),
     dark: solid(base.clone().multiplyScalar(0.22), fade, base),
     gold: solid(0xffb300, fade),
@@ -97,6 +137,8 @@ function palette(color, fade) {
     glow: energy(base, 0.5),
     ink,
   };
+  colors.skin = skins(base, colors.hot, colors.glow);
+  return colors;
 }
 
 // Lingkaran pemanggilan di lantai.
@@ -113,46 +155,18 @@ function makeCircle(colors) {
 
 function makeDragon(colors) {
   const head = new THREE.Group();
-  const skull = new THREE.IcosahedronGeometry(0.9, 1);
-  part(head, skull, colors.body, [0, 0, 0], [0, 0, 0], [0.95, 0.8, 1.15]);
-  part(head, new THREE.CylinderGeometry(0.3, 0.62, 1.5, 6), colors.body, [0, 0.08, 1.45], [Math.PI / 2, 0, 0], [1, 1, 0.75]);
-  part(head, cone(0.16, 0.6), colors.gold, [0, 0.55, 1.9], [-0.5, 0, 0]);
+  model(head, 'dragon_head', colors.skin);
   const jaw = new THREE.Group();
   jaw.position.set(0, -0.35, 0.3);
-  part(jaw, new THREE.CylinderGeometry(0.18, 0.45, 1.8, 6), colors.white, [0, -0.1, 0.9], [Math.PI / 2, 0, 0], [1, 1, 0.55]);
+  model(jaw, 'dragon_jaw', colors.skin);
   head.add(jaw);
-  for (const side of [-1, 1]) {
-    for (let tooth = 0; tooth < 3; tooth++) {
-      part(head, cone(0.09, 0.34, 4), colors.white, [side * 0.3, -0.32, 1.15 + tooth * 0.4], [Math.PI, 0, 0]);
-      part(jaw, cone(0.08, 0.28, 4), colors.white, [side * 0.26, 0.08, 0.7 + tooth * 0.4]);
-    }
-    part(head, new THREE.SphereGeometry(0.17, 8, 6), colors.hot, [side * 0.55, 0.3, 0.8]);
-    part(head, cone(0.28, 1.1), colors.dark, [side * 0.55, 0.62, 0.5], [-1.9, 0, -side * 0.35]);
-    // Tanduk bercabang dan kumis panjang.
-    part(head, tube([[side * 0.4, 0.6, -0.1], [side * 0.8, 1.25, -0.8], [side * 0.9, 1.5, -1.9]], 0.15, 12), colors.gold);
-    part(head, tube([[side * 0.72, 1.15, -0.65], [side * 1.25, 1.75, -0.75]], 0.09, 6), colors.gold);
-    part(head, tube([[side * 0.3, 0, 2], [side * 1.4, 0.5, 1.6], [side * 2, -0.1, 0.3], [side * 2.6, 0.4, -1.4]], 0.055), colors.white);
-    for (let mane = 0; mane < 3; mane++) {
-      part(head, cone(0.3, 1.5, 4), colors.white, [side * 0.65, 0.35 - mane * 0.4, -0.75],
-        [-1.75 - mane * 0.15, 0, -side * 0.7]);
-    }
-  }
   head.scale.setScalar(1.3);
 
-  const ball = new THREE.IcosahedronGeometry(1, 1);
-  const spike = cone(0.5, 1.5, 4);
-  const fin = cone(0.3, 1.6, 3);
   const segments = Array.from({ length: 34 }, (_, index) => {
     const radius = 0.68 * (1 - index / 37) + 0.08;
     const segment = new THREE.Group();
-    part(segment, ball, index % 2 ? colors.body : colors.dark, [0, 0, 0], [0, 0, 0], [radius, radius * 0.92, radius * 1.3]);
-    part(segment, ball, colors.white, [0, -radius * 0.35, 0], [0, 0, 0], [radius * 0.72, radius * 0.72, radius * 1.1]);
-    part(segment, spike, colors.gold, [0, radius * 1.15, -0.1], [-0.7, 0, 0], [radius * 0.55, radius * 0.75, radius * 0.3]);
-    if (index % 7 === 3) {
-      for (const side of [-1, 1]) {
-        part(segment, fin, colors.white, [side * radius * 1.4, -radius * 0.2, -0.2], [-1.2, 0, -side * 1.25], [radius, radius, radius * 0.3]);
-      }
-    }
+    model(segment, 'dragon_segment', colors.skin).scale.setScalar(radius);
+    if (index % 7 === 3) model(segment, 'dragon_fin', colors.skin).scale.setScalar(radius);
     return segment;
   });
   return { head, jaw, segments };
@@ -163,16 +177,7 @@ function makeDragon(colors) {
 function makeSword(colors) {
   const sword = new THREE.Group();
   sword.name = 'sword';
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  part(sword, new THREE.CylinderGeometry(0.17, 0.17, 1.1, 8), colors.dark, [0, 0, -0.15], [Math.PI / 2, 0, 0]);
-  part(sword, new THREE.OctahedronGeometry(0.3), colors.gold, [0, 0, -0.85]);
-  part(sword, box, colors.gold, [0, 0, 0.5], [0, 0, 0], [0.4, 1.9, 0.3]);
-  part(sword, new THREE.OctahedronGeometry(0.22), colors.red, [0.22, 0, 0.5]);
-  part(sword, box, colors.white, [0, 0, 2.3], [0, 0, 0], [0.16, 0.8, 3.3]);
-  part(sword, cone(1, 1, 4), colors.white, [0, 0, 4.45], [Math.PI / 2, 0, 0], [0.08, 1, 0.4]);
-  for (const side of [-1, 1]) part(sword, box, colors.gold, [side * 0.1, 0, 2.2], [0, 0, 0], [0.05, 0.18, 2.9]);
-  // Kilau di sekeliling bilah.
-  part(sword, box, colors.glow, [0, 0, 2.55], [0, 0, 0], [0.08, 1.25, 3.9]);
+  model(sword, 'knight_sword', colors.skin);
   const tip = new THREE.Object3D();
   tip.name = 'sword-tip';
   tip.position.z = 4.95;
@@ -184,62 +189,26 @@ function makeSword(colors) {
 function makeShield(colors) {
   const shield = new THREE.Group();
   shield.name = 'shield';
-  const kite = new THREE.Shape();
-  kite.moveTo(-1.45, 1.5);
-  kite.quadraticCurveTo(0, 2.15, 1.45, 1.5);
-  kite.quadraticCurveTo(1.45, -0.8, 0, -2.4);
-  kite.quadraticCurveTo(-1.45, -0.8, -1.45, 1.5);
-  const plate = new THREE.ExtrudeGeometry(kite, { depth: 0.16, bevelEnabled: false });
-  [[colors.dark, 1.09, 0], [colors.white, 1, 0.1], [colors.red, 0.8, 0.2], [colors.body, 0.52, 0.28]]
-    .forEach(([material, scale, z]) => part(shield, plate, material, [0, 0, z], [0, 0, 0], [scale, scale, 1]));
-  part(shield, new THREE.BoxGeometry(1, 1, 1), colors.gold, [0, -0.1, 0.48], [0, 0, 0], [0.22, 2.5, 0.08]);
-  part(shield, new THREE.BoxGeometry(1, 1, 1), colors.gold, [0, 0.5, 0.48], [0, 0, 0], [1.6, 0.22, 0.08]);
-  part(shield, new THREE.OctahedronGeometry(0.34), colors.hot, [0, 0.5, 0.56], [0, 0, 0], [1, 1, 0.5]);
+  model(shield, 'knight_shield', colors.skin);
   return shield;
 }
 
 function makeKnight(colors) {
   const root = new THREE.Group();
-  const ball = new THREE.IcosahedronGeometry(1, 0);
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  // Badan atas; bagian bawahnya meruncing jadi pusaran energi.
-  part(root, new THREE.CylinderGeometry(1.45, 0.75, 1.9, 6), colors.body, [0, 3.45, 0], [0, 0, 0], [1, 1, 0.72]);
-  part(root, new THREE.CylinderGeometry(0.75, 0.9, 0.9, 6), colors.dark, [0, 2.15, 0], [0, 0, 0], [1, 1, 0.72]);
-  part(root, new THREE.CylinderGeometry(0.95, 0.95, 0.28, 6), colors.gold, [0, 2.55, 0], [0, 0, 0], [1, 1, 0.75]);
-  part(root, cone(0.9, 2.6, 6), colors.dark, [0, 0.5, 0], [Math.PI, 0, 0]);
-  part(root, new THREE.OctahedronGeometry(0.55), colors.gold, [0, 3.55, 1.0], [0, 0, 0], [1, 1.35, 0.45]);
-  part(root, new THREE.OctahedronGeometry(0.24), colors.hot, [0, 3.55, 1.28]);
-  for (const side of [-1, 1]) {
-    part(root, box, colors.white, [side * 0.55, 3.95, 0.93], [0, side * 0.2, side * 0.55], [0.95, 0.2, 0.16]);
-    part(root, box, colors.body, [side * 0.55, 1.75, 0.5], [0.25, 0, side * 0.2], [0.75, 1.1, 0.2]);
-    // Pelindung bahu besar.
-    part(root, ball, colors.body, [side * 1.75, 4.25, 0], [0, 0, side * 0.4], [1.05, 0.78, 1]);
-    part(root, ball, colors.gold, [side * 1.8, 3.95, 0], [0, 0, side * 0.4], [1.1, 0.25, 1.05]);
-    part(root, cone(0.34, 1.5, 4), colors.white, [side * 2.35, 5.05, 0], [0, 0, -side * 0.7]);
-  }
+  model(root, 'knight_body', colors.skin);
   const helmet = new THREE.Group();
   helmet.position.set(0, 5.15, 0.05);
-  part(helmet, ball, colors.body, [0, 0, 0], [0, Math.PI / 5, 0], [0.72, 0.82, 0.72]);
-  part(helmet, box, colors.dark, [0, -0.08, 0.55], [0, 0, 0], [0.82, 0.5, 0.22]);
-  part(helmet, box, colors.hot, [0, 0, 0.68], [0, 0, 0], [0.66, 0.1, 0.04]);
-  part(helmet, cone(0.3, 0.8, 4), colors.gold, [0, -0.55, 0.5], [Math.PI, 0, 0], [1, 1, 0.5]);
-  for (const side of [-1, 1]) {
-    part(helmet, tube([[side * 0.45, 0.4, 0.3], [side * 1.25, 0.9, 0.15], [side * 1.35, 2, -0.1]], 0.16, 12), colors.gold);
-  }
-  part(helmet, cone(0.2, 1.7, 4), colors.gold, [0, 1.3, 0.1], [-0.15, 0, 0]);
+  model(helmet, 'knight_helmet', colors.skin);
   root.add(helmet);
 
   const capeGeometry = new THREE.PlaneGeometry(3.8, 4.4, 8, 10);
   const capeRest = capeGeometry.attributes.position.array.slice();
   part(root, capeGeometry, colors.dark, [0, 2.5, -1.05], [0.16, 0, 0]);
 
-  const arms = [-1, 1].map(side => {
+  const arms = [['knight_arm_left', -1], ['knight_arm_right', 1]].map(([name, side]) => {
     const arm = new THREE.Group();
     arm.position.set(side * 1.75, 4, 0.1);
-    part(arm, new THREE.CylinderGeometry(0.34, 0.3, 1.3, 6), colors.dark, [0, -0.75, 0]);
-    part(arm, new THREE.CylinderGeometry(0.46, 0.62, 1.25, 6), colors.body, [0, -1.9, 0]);
-    part(arm, box, colors.gold, [0, -1.35, 0], [0, 0, 0], [1.05, 0.2, 1.05]);
-    part(arm, ball, colors.body, [0, -2.7, 0], [0, 0, 0], [0.55, 0.55, 0.55]);
+    model(arm, name, colors.skin);
     root.add(arm);
     return arm;
   });
@@ -256,48 +225,16 @@ function makeKnight(colors) {
 function makePhoenix(colors) {
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
-  const gem = new THREE.OctahedronGeometry(1);
-  const ball = new THREE.IcosahedronGeometry(1, 1);
-  // Bulu: belah ketupat pipih dari pangkal ke arah `angle` pada bidang sayap.
-  const feather = (parent, material, base, angle, length, width, depth = 0) => part(parent, gem, material,
-    [base[0] + Math.cos(angle) * length / 2, base[1] + Math.sin(angle) * length / 2, depth],
-    [0, 0, angle], [length / 2, width / 2, 0.1]);
+  model(root, 'phoenix_body', colors.skin);
 
-  part(root, ball, colors.body, [0, 0, 0], [0.25, 0, 0], [0.8, 0.85, 1.5]);
-  part(root, ball, colors.gold, [0, -0.2, 0.55], [0.25, 0, 0], [0.62, 0.66, 1]);
-  part(root, new THREE.OctahedronGeometry(0.28), colors.hot, [0, -0.1, 1.55]);
-  // Leher melengkung, kepala, paruh kait, dan jambul.
-  part(root, new THREE.CylinderGeometry(0.3, 0.55, 1.5, 6), colors.body, [0, 0.9, 1.25], [0.65, 0, 0]);
-  part(root, ball, colors.body, [0, 1.6, 1.85], [0, 0, 0], [0.45, 0.45, 0.6]);
-  part(root, cone(0.24, 0.95, 4), colors.gold, [0, 1.5, 2.65], [Math.PI / 2 + 0.2, 0, 0]);
-  part(root, cone(0.14, 0.4, 4), colors.gold, [0, 1.24, 3.02], [Math.PI - 0.3, 0, 0]);
-  for (const side of [-1, 1]) {
-    part(root, new THREE.SphereGeometry(0.1, 8, 6), colors.hot, [side * 0.34, 1.72, 2.2]);
-  }
-  [[2.2, colors.gold, 0.55], [1.8, colors.red, 0.85], [1.4, colors.gold, 1.15]].forEach(([length, material, tilt]) => {
-    part(root, gem, material, [0, 1.9 + Math.sin(tilt) * length / 2, 1.7 - Math.cos(tilt) * length / 2],
-      [tilt, 0, 0], [0.08, 0.16, length / 2]);
-  });
-
+  // Sayap dimodel untuk sisi kanan; sisi kiri adalah cerminannya.
   const wings = [-1, 1].map(side => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.55, 0.45, 0.25);
+    model(shoulder, 'phoenix_wing_inner', colors.skin).scale.x = side;
     const elbow = new THREE.Group();
     elbow.position.set(side * 2.5, 0.7, 0);
-    const toward = degrees => (side > 0 ? degrees : 180 - degrees) * Math.PI / 180;
-    feather(shoulder, colors.gold, [0, 0], toward(16), 2.9, 0.75, 0.12);
-    // Bulu sekunder menjuntai di lengan dalam.
-    [-72, -62, -52, -44, -36].forEach((angle, index) => {
-      const base = [side * (0.3 + index * 0.55), 0.05 + index * 0.16];
-      feather(shoulder, index % 2 ? colors.red : colors.body, base, toward(angle), 2.3 + index * 0.18, 0.75, -0.02 * index);
-      feather(shoulder, colors.gold, base, toward(angle), 1.1, 0.6, 0.13);
-    });
-    // Bulu primer mengipas di ujung sayap.
-    [62, 44, 26, 9, -8, -24].forEach((angle, index) => {
-      const length = [3, 3.7, 4.1, 3.8, 3.2, 2.6][index];
-      feather(elbow, index % 2 ? colors.body : colors.red, [0, 0], toward(angle), length, 0.8, -0.04 * index);
-      feather(elbow, colors.gold, [0, 0], toward(angle), length * 0.45, 0.55, 0.14);
-    });
+    model(elbow, 'phoenix_wing_outer', colors.skin).scale.x = side;
     shoulder.add(elbow);
     root.add(shoulder);
     return { shoulder, elbow, side };
@@ -306,12 +243,12 @@ function makePhoenix(colors) {
   // Lima ekor panjang; tiap ruas diberi gelombang sendiri.
   const tails = [-2, -1, 0, 1, 2].map(spread => {
     const links = Array.from({ length: spread % 2 ? 6 : 8 }, (_, index) => {
-      const material = index < 2 ? colors.body : index % 2 ? colors.gold : colors.red;
-      return part(root, gem, material, [0, 0, 0], [0, 0, 0], [0.3 - index * 0.02, 0.1, 0.65]);
+      const link = model(root, 'phoenix_plume', colors.skin);
+      link.scale.setScalar(1 - index * 0.06);
+      return link;
     });
-    links.push(part(root, gem, colors.gold, [0, 0, 0], [0, 0, 0], [0.55, 0.14, 0.8]));
-    links.push(part(links.at(-1), gem, colors.hot, [0, 0, 0], [0, 0, 0], [0.45, 1.3, 0.45]));
-    return { spread, links: links.slice(0, -1) };
+    links.push(model(root, 'phoenix_plume_tip', colors.skin));
+    return { spread, links };
   });
 
   // Lidah api di belakang badan.
@@ -324,6 +261,7 @@ function makePhoenix(colors) {
 function makeImpact(kind, colors, fade) {
   if (kind === 'wolf') return makeWolfStorm(colors, kit);
   if (kind === 'mantis') return makeSawSlash(colors, { ...kit, fade });
+  if (kind === 'blackdragon') return makeVoidImpact(colors, kit);
   const group = new THREE.Group();
   if (kind === 'sword') {
     // Bulan sabit tegak searah tebasan, lalu gelombang angin di lantai.
@@ -365,12 +303,15 @@ function makeImpact(kind, colors, fade) {
   return group;
 }
 
-const kit = { part, cone, tube, energy, spirit };
+const kit = { part, cone, tube, energy, spirit, model, surface };
+const colors = spirits => spirits.colors.skin;
 
 export class Spirits {
   constructor(scene) {
     this.scene = scene;
     this.group = null;
+    // Sedotan lubang hitam pada gear lawan; dipakai renderer.
+    this.pull = { lift: 0, turn: 0 };
   }
 
   summon(kind, color, caster, victim) {
@@ -392,6 +333,8 @@ export class Spirits {
     this.impact = makeImpact(kind, colors, this.fade);
     this.impact.position.copy(to);
     this.group.add(this.circle, this.impact);
+    this.fx = makeFx(color, from, to);
+    this.group.add(this.fx.group);
 
     if (kind === 'dragon') {
       this.dragon = makeDragon(colors);
@@ -415,6 +358,10 @@ export class Spirits {
     } else if (kind === 'mantis') {
       this.mantis = makeMantis(colors, { ...kit, fade: this.fade });
       this.group.add(this.mantis.root, ...this.mantis.saws);
+    } else if (kind === 'blackdragon') {
+      this.blackDragon = makeBlackDragon(colors, kit);
+      this.marks = blackDragonPath(from, to, forward, side);
+      this.group.add(...this.blackDragon.objects);
     } else if (kind === 'thunder') {
       this.bull = makeBull(colors, kit);
       this.group.add(this.bull.root);
@@ -461,9 +408,12 @@ export class Spirits {
     else if (this.bird) this.posePhoenix(clock, rise, attack, after);
     else if (this.wolf) poseWolf(this, clock, rise, attack, after);
     else if (this.mantis) poseMantis(this, time, calm, rise, attack, after);
+    else if (this.blackDragon) poseBlackDragon(this, time, calm, rise, after);
     else if (this.bull) poseBull(this, clock, rise, attack, after);
     else this.poseKnight(clock, rise, attack, after);
     if (this.storm) poseStorm(this.storm, time, calm, after);
+    for (const material of Object.values(colors(this))) if (material.isMeshStandardMaterial) material.opacity = this.fade.value;
+    this.fx.pose(time, calm, this.fade.value);
     return true;
   }
 
@@ -558,9 +508,16 @@ export class Spirits {
   clear() {
     if (!this.group) return;
     this.scene.remove(this.group);
-    const materials = new Set(Object.values(this.colors));
-    this.group.traverse(child => child.geometry?.dispose());
+    const { skin, ...rest } = this.colors;
+    const materials = new Set([...Object.values(rest), ...Object.values(skin)]);
+    this.fx.dispose();
+    this.blackDragon?.dispose();
+    this.group.remove(this.fx.group);
+    // Geometri dari berkas model dipakai ulang di pemanggilan berikutnya.
+    this.group.traverse(child => { if (!child.geometry?.userData.shared) child.geometry?.dispose(); });
     for (const material of materials) material.dispose();
-    this.group = this.dragon = this.knight = this.bull = this.bird = this.wolf = this.mantis = this.storm = null;
+    this.fx = this.group = this.dragon = this.knight = this.bull = this.bird = this.wolf = this.mantis = this.storm = null;
+    this.blackDragon = null;
+    this.pull.lift = this.pull.turn = 0;
   }
 }

@@ -1,9 +1,10 @@
-// Jurus memanggil roh penjaga gear. Duel berhenti selama roh muncul dan menyerang, lalu lawan
-// terlontar sesuai jenis serangannya.
+// Jurus dibuka dengan gear yang menerjang lawan, lalu memanggil roh penjaganya. Duel berhenti
+// selama itu, dan lawan terlontar sesuai jenis serangan roh.
 import { RING } from './config.js';
 
-// Lama roh muncul, lama ia menyerang, laju lontaran, dan lama lawan melayang setelah terkena.
-export const SUMMON = { rise: 1.3, strike: 0.9, speed: 14, window: 0.32 };
+// Lama serangan pembuka gear, lama roh muncul, lama ia menyerang, laju lontaran, dan lama lawan
+// melayang setelah terkena.
+export const SUMMON = { rush: 1.4, rise: 1.3, strike: 0.9, speed: 14, window: 0.32 };
 // Menekan Dorong saat serangan mendarat: energi terpakai, lontaran dan lama melayang berkurang.
 export const GUARD = { cost: 38, scale: 0.55, window: 0.12 };
 
@@ -14,6 +15,7 @@ export const spirits = {
   phoenix: { kind: 'phoenix', name: 'Burung Phoenix', element: 'Api', effect: 'Menukik dan menyapu lawan serong ke arah dinding.' },
   mantis: { kind: 'mantis', name: 'Belalang Zamrud', element: 'Daun', effect: 'Melempar dua gergaji bersilang dan menyabet lawan ke ujung arena.' },
   tyrex: { kind: 'wolf', name: 'Serigala Badai', element: 'Petir dan Angin', effect: 'Menerkam lawan dan menghempasnya ke sisi arena.' },
+  onyx: { kind: 'blackdragon', name: 'Naga Hitam', element: 'Bayangan', effect: 'Keluar dari kabut hitam, menyedot lawan ke lubang hitam, lalu melontarkannya.' },
 };
 
 function unit(x, z, fallbackX = 0, fallbackZ = 1) {
@@ -30,6 +32,10 @@ export function strikeVelocity(kind, caster, victim, guarded) {
   );
   let [x, z] = [awayX, awayZ];
   if (kind === 'thunder') [x, z] = [wallX, wallZ];
+  if (kind === 'blackdragon') {
+    // Ledakan lubang hitam mendorong menjauhi pemanggil dengan sedikit bias ke luar ring.
+    [x, z] = unit(awayX + wallX * 0.25, awayZ + wallZ * 0.25);
+  }
   if (kind === 'mantis') {
     // Sabetan silang mendorong sepanjang lintasan, ke ujung arena yang lebih dekat.
     [x, z] = unit(Math.sign(victim.x || awayX) || 1, awayZ * 0.35);

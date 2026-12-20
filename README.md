@@ -18,7 +18,7 @@ Mode offline siap setelah indikator **Siap dimainkan offline** muncul. Riwayat d
 
 ## Gear
 
-Ada enam gear: Skyfang, Vortex, Raijin, Phoenix, Tyrex, dan Mantis. Senjatanya bergerak saat tampil di garasi dan saat duel: pedang dan tombak menusuk, bor serta gergaji berputar, capit dan rahang membuka menutup. Gerak ini hanya tampilan, tidak mengubah ukuran tabrakan. Kalau **kurangi gerak** aktif, senjata diam.
+Garasi berisi tujuh gear, yaitu Skyfang, Vortex, Raijin, Phoenix, Tyrex, Mantis, dan Onyx. Di garasi dan arena, pedang dan tombak bergerak maju mundur, bor dan gergaji berputar, serta capit dan rahang membuka dan menutup. Dua rol depan Onyx berputar mengikuti gerakan tombak. Ukuran tabrakan tetap sama selama animasi. Kalau **kurangi gerak** aktif, senjata diam.
 
 Untuk senjata baru, beri nama objek Blender dengan awalan `thrust_` (maju mundur), `drill_` (berputar di poros depan), atau `snap_` (membuka menutup di engselnya).
 

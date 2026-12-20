@@ -1,6 +1,6 @@
 <script setup>
 import { inject, nextTick, reactive, ref } from 'vue';
-import { gears } from '../config.js';
+import { gears, levels } from '../config.js';
 import { outcomes } from '../composables/useGame.js';
 
 const game = inject('game');
@@ -30,7 +30,7 @@ async function loadHistory() {
     history.rows = matches.map(match => ({
       id: match.matchId,
       matchup: (gears[match.playerId]?.name ?? 'Pemain') + ' vs ' + (gears[match.rivalId]?.name ?? 'Lawan'),
-      time: dateFormat.format(match.finishedAt),
+      time: dateFormat.format(match.finishedAt) + (levels[match.level] ? ', level ' + levels[match.level].name : ''),
       result: (outcomes[match.outcome] ?? 'Selesai') + ' ' + match.playerScore + ':' + match.rivalScore,
     }));
   } catch (error) {

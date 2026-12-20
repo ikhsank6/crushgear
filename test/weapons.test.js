@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { Group, Object3D } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Graphics } from '../src/renderer.js';
-import { REACH, moveWeapons, weaponNodes } from '../src/weapons.js';
+import { GARAGE_SPIN_RATE, REACH, moveWeapons, weaponNodes } from '../src/weapons.js';
 
 function part(name, x = 0, z = 0) {
   const node = new Object3D();
@@ -56,6 +58,41 @@ test('claws open outwards from their resting shape and close again', () => {
   assert.ok(Math.max(...seen) > REACH.snap * 0.95);
   moveWeapons([left, right], 0);
   assert.equal(Math.abs(right.rotation.y), 0);
+});
+
+test('Tyrex cutters advance over the jaw, turn under the nose and loop without a jump', async () => {
+  const file = await readFile(new URL('../public/models/tyrex.glb', import.meta.url));
+  const { scene, animations } = await new GLTFLoader().parseAsync(
+    file.buffer.slice(file.byteOffset, file.byteOffset + file.length), '',
+  );
+  scene.animations = animations;
+  const gear = scene.clone();
+  const weapons = weaponNodes(new Group().add(gear));
+  const links = gear.children.filter(node => node.name.startsWith('chain_'));
+  assert.equal(links.length, 20);
+  const start = links.map(link => link.position.clone());
+  const cycle = animations.find(clip => clip.name === 'chain_jaw').duration * GARAGE_SPIN_RATE;
+  const upper = gear.getObjectByName('chain_03');
+  const lower = gear.getObjectByName('chain_13');
+  const top = upper.position.clone(), bottom = lower.position.clone();
+  moveWeapons(weapons, cycle / 20);
+  assert.ok(upper.position.z > top.z + 0.09 && lower.position.z < bottom.z - 0.09);
+  moveWeapons(weapons, cycle / 2);
+  assert.ok(upper.position.distanceTo(bottom) < 0.001);
+  assert.ok(upper.quaternion.angleTo(scene.getObjectByName(upper.name).quaternion) > 3);
+
+  moveWeapons(weapons, 0);
+  const previous = start.map(point => point.clone());
+  for (let frame = 1; frame <= 96; frame++) {
+    moveWeapons(weapons, frame / 96 * cycle);
+    links.forEach(({ position }, i) => {
+      const step = previous[i].distanceTo(position);
+      assert.ok(step > 0.02 && step < 0.025, 'unexpected chain step ' + step);
+      previous[i].copy(position);
+    });
+  }
+  assert.ok(links.every((link, i) => link.position.distanceTo(start[i]) < 0.0001));
+  assert.ok(scene.getObjectByName(upper.name).position.equals(top), 'the source model stays at rest');
 });
 
 test('the renderer drives weapons with the same clock as the drums', () => {

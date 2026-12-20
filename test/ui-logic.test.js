@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import './spirit-library.js';
 import { test } from 'node:test';
 import { announcement, hudSnapshot, sameSnapshot, stepGear } from '../src/hud.js';
+import { SOUND_IDS, Sound } from '../src/audio.js';
 import { readInput } from '../src/input.js';
 import { createLoop } from '../src/loop.js';
-import { OPENING, OpeningShow, openingPose } from '../src/opening.js';
-import { battleFrame, flingPose, Graphics, trimAbove } from '../src/renderer.js';
+import { OPENING, OpeningShow, openingPose, pickOpeningRival } from '../src/opening.js';
+import { battleFrame, flingPose, Graphics, makeStadium, trimAbove } from '../src/renderer.js';
 import { BufferAttribute, BufferGeometry, Group, Scene } from 'three';
 import { SUMMON, spirits as guardians } from '../src/jurus.js';
 import { gearIds } from '../src/config.js';
@@ -116,9 +118,10 @@ test('announcements follow the round: count, go, ring out, draw', () => {
 test('stepping through the gears wraps both ways', () => {
   assert.equal(stepGear(gearIds, 'nadi', 1), 'phoenix');
   assert.equal(stepGear(gearIds, 'phoenix', 1), 'tyrex');
-  assert.equal(stepGear(gearIds, 'lincah', -1), 'mantis');
+  assert.equal(stepGear(gearIds, 'lincah', -1), 'onyx');
   assert.equal(stepGear(gearIds, 'tyrex', 1), 'mantis');
-  assert.equal(stepGear(gearIds, 'mantis', 1), 'lincah');
+  assert.equal(stepGear(gearIds, 'mantis', 1), 'onyx');
+  assert.equal(stepGear(gearIds, 'onyx', 1), 'lincah');
 });
 
 test('the battle camera follows the gears and pulls back to show the whole ring', () => {
@@ -149,9 +152,11 @@ test('a second jurus summons its own spirit even while the first is still fading
   const act = cutin => Graphics.prototype.act.call(graphics, 1 / 60, view(cutin));
   const first = ['rival'];
   act({ casters: first, time: 0.1 });
-  act({ casters: first, time: 0.2 });
+  assert.deepEqual(summoned, [], 'the spirit appeared during the opening ram');
+  act({ casters: first, time: SUMMON.rush + 0.1 });
+  act({ casters: first, time: SUMMON.rush + 0.2 });
   act(null);
-  act({ casters: ['player'], time: 0.1 });
+  act({ casters: ['player'], time: SUMMON.rush + 0.1 });
   assert.deepEqual(summoned, [[1, 'sword'], [0, 'thunder']]);
 });
 
@@ -288,20 +293,30 @@ test('the mantis jurus summons a mantis whose two saws cross onto the rival', ()
   assert.equal(scene.children.length, 0);
 });
 
-test('the opening gear swerves across the title and banks into turns', () => {
-  const start = openingPose(0, 16 / 9);
-  const cross = openingPose(OPENING.passAt, 16 / 9);
-  const end = openingPose(1, 16 / 9);
-  assert.ok(start.z < -10 && start.y < -1, 'starts deep and low on the arena floor');
-  assert.ok(Math.abs(cross.x) < 0.5 && cross.y > 0.2, `crosses right over the title, got ${cross.x}, ${cross.y}`);
-  assert.ok(end.z > OPENING.cameraZ, 'zooms past the camera');
+test('the opening gears swerve in from opposite sides, clash over the title, and rebound apart', () => {
+  const startL = openingPose(0, 16 / 9, 'left');
+  const startR = openingPose(0, 16 / 9, 'right');
+  const clashL = openingPose(OPENING.passAt, 16 / 9, 'left');
+  const clashR = openingPose(OPENING.passAt, 16 / 9, 'right');
+  const afterL = openingPose(OPENING.passAt + 0.14, 16 / 9, 'left');
+  const afterR = openingPose(OPENING.passAt + 0.14, 16 / 9, 'right');
+  const endL = openingPose(1, 16 / 9, 'left');
+
+  assert.ok(startL.x < -5 && startR.x > 5, 'start on opposite sides of the arena');
+  assert.ok(startL.z < -10 && startL.y < -1, 'start deep and low on the arena floor');
+  const clashGap = Math.hypot(clashL.x - clashR.x, clashL.y - clashR.y, clashL.z - clashR.z);
+  assert.ok(clashGap < 2.5, `gears should collide tightly at passAt, got gap ${clashGap}`);
+  assert.ok(Math.abs((clashL.x + clashR.x) / 2) < 0.1 && clashL.y > 0.2, 'clash happens right over the title');
+  const reboundGap = Math.hypot(afterL.x - afterR.x, afterL.y - afterR.y, afterL.z - afterR.z);
+  assert.ok(reboundGap > clashGap + 4, `gears should bounce apart after clashing, got ${reboundGap}`);
+  assert.ok(endL.z > OPENING.cameraZ, 'zooms past the camera');
 
   let turns = 0;
   let lastSign = 0;
   let maxRoll = 0;
-  let lastX = openingPose(0, 16 / 9).x;
+  let lastX = openingPose(0, 16 / 9, 'left').x;
   for (let i = 1; i <= 40; i++) {
-    const pose = openingPose(i / 40, 16 / 9);
+    const pose = openingPose(i / 40, 16 / 9, 'left');
     maxRoll = Math.max(maxRoll, Math.abs(pose.rz));
     const dx = pose.x - lastX;
     if (Math.abs(dx) > 0.05) {
@@ -311,18 +326,22 @@ test('the opening gear swerves across the title and banks into turns', () => {
     }
     lastX = pose.x;
   }
-  assert.ok(turns >= 3, `expected at least 3 direction changes (belok-belok), got ${turns}`);
+  assert.ok(turns >= 2, `expected swerving direction changes, got ${turns}`);
   assert.ok(maxRoll > 0.25, 'banks visibly into the curves');
 
-  const wide = openingPose(0.5, 16 / 9);
-  const portrait = openingPose(0.5, 0.5);
+  for (const id of gearIds) {
+    const rival = pickOpeningRival(id);
+    assert.ok(gearIds.includes(rival) && rival !== id, `valid distinct rival for ${id}`);
+  }
+
+  const wide = openingPose(0.4, 16 / 9, 'left');
+  const portrait = openingPose(0.4, 0.5, 'left');
   assert.ok(Math.abs(portrait.x) < Math.abs(wide.x), 'narrows swerve range on portrait screens');
 });
 
-test('the opening show triggers the title pass burst once and cleans up', () => {
+test('the two-gear opening show triggers the clash burst once and cleans up', () => {
   const scene = new Scene();
-  const model = new Group();
-  const show = new OpeningShow(scene, model, '#61b5ff');
+  const show = new OpeningShow(scene, new Group(), '#61b5ff', new Group(), '#ff8851');
   let passes = 0;
   let finished = false;
   for (let i = 0; i < 280; i++) {
@@ -333,8 +352,56 @@ test('the opening show triggers the title pass burst once and cleans up', () => 
       break;
     }
   }
-  assert.equal(passes, 1, 'fires the title-cross burst exactly once');
+  assert.equal(show.racers.length, 2, 'renders both clashing gears');
+  assert.equal(passes, 1, 'fires the clash burst exactly once');
   assert.equal(finished, true, 'completes the run cleanly');
   show.clear();
   assert.equal(scene.children.length, 0, 'removes all opening objects from scene');
+});
+
+test('every sound effect ships as a valid 44.1kHz wav and picks dynamic clash variants', () => {
+  for (const id of SOUND_IDS) {
+    const wav = readFileSync(new URL(`../public/audio/${id}.wav`, import.meta.url));
+    assert.equal(wav.toString('ascii', 0, 4), 'RIFF', `${id}.wav has RIFF header`);
+    assert.equal(wav.toString('ascii', 8, 12), 'WAVE', `${id}.wav has WAVE header`);
+    assert.equal(wav.readUInt32LE(24), 44100, `${id}.wav is 44.1kHz`);
+    assert.ok(wav.length > 4000, `${id}.wav has audio payload`);
+  }
+
+  const played = [];
+  const sound = new Sound();
+  for (const id of ['impact_1', 'impact_2', 'impact_3', 'impact_heavy']) sound.buffers.set(id, { id });
+  sound.context = {
+    state: 'running',
+    currentTime: 1,
+    destination: {},
+    createBufferSource: () => {
+      const node = {
+        buffer: null,
+        playbackRate: { value: 1 },
+        connect: () => ({ gain: { setValueAtTime() {} }, connect: () => {} }),
+        start() { played.push(node.buffer.id); },
+      };
+      return node;
+    },
+    createGain: () => ({ gain: { setValueAtTime() {} }, connect: () => {} }),
+  };
+  sound.play('unknown');
+  sound.play('impact', 0.45);
+  sound.play('impact', 0.45);
+  assert.equal(played.length, 1, 'suppresses rapid overlapping impact triggers');
+  sound.context.currentTime = 1.25;
+  sound.play('impact', 0.5);
+  assert.equal(played.length, 2, 'plays again after cooldown');
+  assert.notEqual(played[0], played[1], 'avoids repeating the same clash variant back-to-back');
+  sound.context.currentTime = 1.5;
+  sound.play('impact', 0.9);
+  assert.equal(played[2], 'impact_heavy', 'switches to heavy clash on strong hits');
+});
+
+test('the stadium floor is drawn before glow effects, so it cannot paint over them', () => {
+  const floor = makeStadium().children.find(child => child.isMesh);
+  assert.equal(floor.material.transparent, true);
+  // Pendar jurus tidak menulis depth; lantai yang digambar belakangan akan menutupinya.
+  assert.ok(floor.renderOrder < 0);
 });

@@ -129,13 +129,15 @@ def export(name):
     bpy.ops.wm.save_as_mainfile(filepath=str(source), compress=True)
     # Rotasi diterapkan dulu: saat digabung, rotasi objek pertama tidak boleh ikut memiringkan seluruh grup.
     for obj in bpy.context.scene.objects:
-        if obj.type == "MESH":
+        # Linked wheel pairs already share an axle-aligned mesh. Preserve their mirrored instances.
+        if obj.type == "MESH" and obj.data.users == 1:
             obj.select_set(True)
             bpy.context.view_layer.objects.active = obj
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     groups = {}
     for obj in bpy.context.scene.objects:
-        if obj.type == "MESH" and not obj.name.startswith(("spin_", "saw_", "thrust_", "drill_", "snap_")):
+        if obj.type == "MESH" and not obj.animation_data and not obj.name.startswith(
+                ("spin_", "saw_", "thrust_", "drill_", "snap_")):
             groups.setdefault(obj.data.materials[0].name, []).append(obj)
     for objects in groups.values():
         bpy.ops.object.select_all(action="DESELECT")
@@ -144,7 +146,11 @@ def export(name):
         bpy.context.view_layer.objects.active = objects[0]
         if len(objects) > 1:
             bpy.ops.object.join()
-    bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB")
+    # All links must play as a single clip, including when the GLB is viewed outside the game.
+    options = {}
+    if name == "tyrex":
+        options.update(export_animation_mode='ACTIVE_ACTIONS', export_nla_strips_merged_animation_name='chain_jaw')
+    bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB", **options)
 
 
 def mesh_object(name, vertices, faces, surface, bevel=0):
@@ -322,21 +328,46 @@ def drum(label, center, side, style, plastic, trim, dark):
     def turned(name, profile, surface, segments=28):
         parts.append(lathe(name, center, axis, profile, surface, segments))
 
-    if style == 'paired':
-        turned("Blue hub", [(-0.12, 0.213), (-0.10, 0.24), (0.055, 0.24),
-                            (0.09, 0.257), (0.125, 0.248), (0.15, 0.21)], plastic)
-        turned("Rolled lip", [(-0.118, 0.235), (-0.107, 0.25), (-0.09, 0.25)], trim)
-        for sign in (-1, 1):
-            root = (x + side * 0.137, y + sign * 0.135, z)
-            parts.append(lathe("Twin spur", root, (side, sign * 0.10, 0),
-                               [(-0.025, 0.102), (0.046, 0.113), (0.12, 0.080), (0.36, 0.028)], plastic, 8))
-            parts.append(lathe("Spur socket", root, axis, [(0.01, 0.117), (0.047, 0.114)], trim, 10))
-        for i in range(6):
-            angle = pi * i / 3
-            rib = box("Hub rib", (x, y + 0.235 * cos(angle), z + 0.235 * sin(angle)),
-                      (0.15, 0.028, 0.042), plastic, 0.006)
-            rib.rotation_euler.x = angle
-            parts.append(rib)
+    if style == 'lance':
+        # A rounded four-lobe casting, with a tapered flat-sided tooth on the axle.
+        turned("Backing collar", [(-0.19, 0.19), (-0.181, 0.225), (-0.145, 0.249)], trim)
+        turned("Rolled lip", [(-0.181, 0.228), (-0.172, 0.264), (-0.152, 0.271),
+                              (-0.131, 0.262), (-0.122, 0.24)], plastic, 40)
+        steps = 48
+        verts = []
+        for offset, radius in [(-0.151, 0.24), (-0.125, 0.253), (0.103, 0.253),
+                               (0.128, 0.251), (0.15, 0.234), (0.158, 0.217)]:
+            for i in range(steps):
+                a = i * 2 * pi / steps
+                r = radius - 0.017 * cos(4 * a) - 0.004 * cos(8 * a)
+                verts.append((side * offset, r * cos(a), r * sin(a)))
+        faces = [tuple(range(steps))]
+        for ring in range(len(verts) // steps - 1):
+            for i in range(steps):
+                u, v = ring * steps + i, ring * steps + (i + 1) % steps
+                faces.append((u, v, v + steps, u + steps))
+        faces.append(tuple(range(len(verts) - steps, len(verts))))
+        shell = mesh_object("Scalloped ivory drum", verts, faces, plastic)
+        shell.location = center
+        for face in shell.data.polygons:
+            face.use_smooth = len(face.vertices) == 4
+        parts.append(shell)
+        for i in range(4):
+            a = i * pi / 2
+            # Counterbores in the end of the casting and the four short rim tabs.
+            p = (x + side * 0.155, y + 0.157 * cos(a), z + 0.157 * sin(a))
+            parts.append(lathe("Recess lip", p, axis, [(0, 0.051), (0.011, 0.047), (0.011, 0.035),
+                                                       (0.005, 0.029)], plastic, 16))
+            parts.append(lathe("Recess", p, axis, [(0.004, 0.031), (0.006, 0.03)], dark, 12))
+            r = 0.234
+            rim = box("Cast lug", (x + side * 0.127, y + r * cos(a), z + r * sin(a)),
+                      (0.077, 0.034, 0.086), plastic, 0.008)
+            rim.rotation_euler.x = a
+            parts.append(rim)
+        turned("Spindle boss", [(0.149, 0.115), (0.176, 0.113), (0.205, 0.094)], trim, 12)
+        turned("Tooth collar", [(0.188, 0.096), (0.205, 0.098), (0.224, 0.089)], plastic, 12)
+        parts.append(blade("Chisel point", [(x + side * t, y, z) for t in (0.202, 0.39, 0.493)],
+                           [0.193, 0.172, 0.024], 0.136, plastic, across=(0, 1, 0)))
     elif style == 'rubber':
         turned("Smooth rubber", [(-0.18, 0.235), (-0.17, 0.266), (-0.15, 0.277),
                                  (0.143, 0.277), (0.17, 0.265), (0.18, 0.236)], plastic, 36)
@@ -412,10 +443,11 @@ def drum(label, center, side, style, plastic, trim, dark):
             parts.append(vane)
     else:
         raise ValueError(f"Unknown roller style: {style}")
-    join_as("spin_" + label, parts)
+    return join_as("spin_" + label, parts)
 
 
 def chassis(style, axle_x, axle_y, surfaces, frame, steel):
+    shared_drum = None
     tire = material("Drive rubber", "#101115", 0, 0.72)
     box("Motor housing", (0, 0.015, 0.304), (0.87, 1.95, 0.39), frame, 0.06)
     box("Floor pan", (0, 0, 0.15), (0.78, 1.87, 0.14), tire, 0.03)
@@ -427,129 +459,327 @@ def chassis(style, axle_x, axle_y, surfaces, frame, steel):
             cylinder("Drive tire", (side * 0.481, y, 0.23), 0.23, 0.18, tire, True, 28)
             cylinder("Gearbox", (side * 0.555, y, 0.28), 0.185, 0.122, frame, True, 16)
             cylinder("Output shaft", (side * 0.62, y, 0.28), 0.111, 0.29, steel, True, 12, 0.009)
-            drum(label + "_" + end, (side * axle_x, y, 0.28), side, style, *surfaces)
+            center = (side * axle_x, y, 0.28)
+            if shared_drum is None:
+                wheel = drum(label + "_" + end, center, side, style, *surfaces)
+                if style == 'lance':
+                    shared_drum = wheel
+            else:
+                wheel = shared_drum.copy()
+                wheel.name = "spin_" + label + "_" + end
+                wheel.location = center
+                wheel.scale.x = -side
+                bpy.context.collection.objects.link(wheel)
         for y in (-0.86, 0.86):
             cylinder("Case screw", (side * 0.475, y, 0.32), 0.037, 0.03, steel, True, 6, 0.004)
 
 
-def serial_number(side, surface):
-    # Orient the printed serial along the upper edge of the sloping white insert.
+def marking(name, points, paint, outward=(0, 0, 1)):
+    # Single visible face for printed details. Keep the front visible on both flanks.
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(points, [], [tuple(range(len(points)))])
+    mesh.update()
+    if mesh.polygons[0].normal.dot(Vector(outward)) < 0:
+        mesh.flip_normals()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return finish(obj, name, paint)
+
+
+def disc(x, y, w, h, sides=14):
+    return [(x + cos(a * 2 * pi / sides) * w, y + sin(a * 2 * pi / sides) * h) for a in range(sides)]
+
+
+# Side transfers use the same plane as their moulded backing, including the rake and flare.
+def side_panel(s, name, outline, x_at, depth, paint, bevel=0.009):
+    obj = fin(name, outline, 0, depth, paint, bevel=bevel)
+    for vertex in obj.data.vertices:
+        vertex.co.x += s * (x_at(vertex.co.y, vertex.co.z) - depth / 2)
+
+    def sticker(points, ink, layer=1):
+        return marking(name + " transfer", [(s * (x_at(y, z) + 0.002 * layer), y, z) for y, z in points],
+                       ink, (s, 0, 0))
+    return sticker
+
+
+def lettering(s, word, y, z, width, height, slope, x_at, ink, lift=0.011):
     bpy.ops.object.text_add()
     text = bpy.context.object
-    text.data.body = "SF-01"
+    text.data.body = word
     text.data.align_x = 'CENTER'
     text.data.align_y = 'CENTER'
-    text.data.size = 0.086
-    text.data.offset = 0.0015
-    text.data.resolution_u = 3
+    text.data.resolution_u = 2
+    text.data.offset = 0.017
     bpy.ops.object.convert(target='MESH')
-    obj = bpy.context.object
-    for point in obj.data.vertices:
-        u, v, _ = point.co
-        y = -0.39 + u * side
-        height = 0.892 + 0.31 * y + v
-        point.co = (side * (0.527 + 0.164 * y - 0.49 * (height - 0.65)), y, height)
-    finish(obj, "SF-01", surface)
+    label = bpy.context.object
+    w, h, _ = label.dimensions
+    for vertex in label.data.vertices:
+        u, v, _ = vertex.co
+        py = y + s * u * width / w
+        pz = z + v * height / h + slope * (py - y)
+        vertex.co = (s * (x_at(py, pz) + lift), py, pz)
+    finish(label, word, ink)
+
+
+def finish_painted_model():
+    # These models use materials and vertex colours, so they need no UV maps.
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH":
+            if obj.data.has_custom_normals and not obj.name.startswith(("spin_", "thrust_")):
+                obj.data.shade_smooth()
+            for layer in list(obj.data.uv_layers):
+                obj.data.uv_layers.remove(layer)
 
 
 def skyfang():
-    blue = material("Cobalt blue ABS", "#163da0", 0.18, 0.28, 0.15)
-    hub = material("Azure rollers", "#0a55ad", 0.15, 0.32)
-    navy = material("Indigo graphics", "#101e60", 0.16, 0.28)
-    frame = material("Black frame", "#17171c", 0.13, 0.39)
-    glass = material("Blue smoked canopy", "#182064", 0.37, 0.19)
-    white = material("Pearl white", "#f2f4ea", 0.2, 0.32)
-    steel = material("Blade silver", "#aeb2b1", 0.57, 0.35)
-    gold = material("Gold guard", "#b68b24", 0.58, 0.32)
-    ruby = material("Red cheek", "#ac1232", 0.24, 0.32)
-    red = material("Vermilion", "#eb331e", 0.12, 0.30)
-    amber = material("Flame orange", "#ff8712", 0.13, 0.30)
-    yellow = material("Flame tip", "#ffc320", 0.16, 0.31)
-    green = material("Eye stone", "#107865", 0.4, 0.18)
-    chassis('paired', 0.754, (-0.59, 0.644), (hub, blue, navy), frame, steel)
+    blue = material("Cobalt metallic ABS", "#0f399d", 0.45, 0.272, 0.31)
+    azure = material("Sapphire enamel", "#0d50bd", 0.47, 0.237, 0.35)
+    navy = material("Midnight blue trim", "#0b1752", 0.28, 0.315, 0.15)
+    frame = material("Graphite frame", "#161822", 0.21, 0.36)
+    white = material("Pearl white", "#f6f4ed", 0.26, 0.34, 0.22)
+    ivory = material("Ivory rollers", "#d3d3d0", 0.58, 0.314, 0.18)
+    steel = material("Pewter", "#a4aab0", 0.68, 0.32)
+    silver = material("Honed silver", "#cbced1", 0.77, 0.29, 0.16)
+    gunmetal = material("Tempered steel", "#525563", 0.65, 0.34)
+    gold = material("Antique brass", "#886522", 0.74, 0.308)
+    ruby = material("Garnet", "#990c1b", 0.36, 0.37, 0.13)
+    red = material("Vermilion", "#d82b16", 0.23, 0.33)
+    flame = material("Fire enamel", "#ffffff", 0.19, 0.335)
+    colors = flame.node_tree.nodes.new("ShaderNodeVertexColor")
+    colors.layer_name = "Flame"
+    flame.node_tree.links.new(colors.outputs["Color"],
+                              flame.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+    jewel = material("Sea glass", "#329eae", 0.38, 0.175, 0.37)
+    chassis('lance', 0.779, (-0.563, 0.637), (ivory, silver, gunmetal), frame, steel)
 
-    # Central blade with exposed gold lower edge and a two-piece folded guard.
-    box("Blade carrier", (0, -1.055, 0.275), (0.78, 0.36, 0.24), frame, 0.048)
-    tang = plate("Golden tang", [(-0.20, -1.01), (-0.173, -1.95), (-0.05, -2.29), (0.05, -2.29),
-                                 (0.173, -1.95), (0.20, -1.01)], 0.118, 0.195, gold, 0.021)
-    sword = loft("Sword", [(-2.315, 0.016, 0.18, 0.194, 0.20, 0.008), (-2.08, 0.134, 0.18, 0.20, 0.235, 0.052),
-                           (-1.82, 0.184, 0.18, 0.21, 0.26, 0.086), (-1.12, 0.172, 0.18, 0.22, 0.28, 0.10)],
-                 steel, 0.009)
-    join_as("thrust_sword", [sword, tang])
-    for side in (-1, 1):
-        cylinder("Hilt", (side * 0.205, -1.195, 0.353), 0.186, 0.141, gold, vertices=16)
-        cylinder("Hilt stud", (side * 0.205, -1.195, 0.434), 0.107, 0.032, gold, vertices=8)
-        shield = [(-1.03, 0.19), (-1.09, 0.405), (-1.22, 0.482), (-1.45, 0.406),
-                  (-1.65, 0.262), (-1.755, 0.122), (-1.56, 0.103), (-1.24, 0.135)]
-        fin("Cast cheek", shield, side * 0.483, 0.096, steel, -side * 0.34, 0.019, 0.12)
-        for scale, color, offset in ((0.80, frame, 0.050), (0.727, ruby, 0.055)):
-            fin("Shield graphic", inset(shield, scale), side * (0.483 + offset), 0.007, color,
-                -side * 0.34, 0, 0.12)
-        fin("Ruby slash", [(-1.17, 0.337), (-1.24, 0.407), (-1.46, 0.34), (-1.61, 0.21), (-1.45, 0.28)],
-            side * 0.544, 0.006, red, -side * 0.34, 0, 0.12)
-        cylinder("Emerald", (side * 0.501, -1.34, 0.264), 0.041, 0.026, green, True, 12, 0.005)
-        rail("Shield pivot", (side * 0.22, -1.14, 0.32), (side * 0.45, -1.20, 0.31), 0.116, 0.13, gold)
+    # The sword, lower spine and engraved plates all move on one slide.
+    box("Slide housing", (0, -1.012, 0.277), (0.711, 0.38, 0.244), frame, 0.036)
+    spine = [(-2.305, 0.017, 0.125, 0.146, 0.158, 0.011), (-2.047, 0.121, 0.105, 0.156, 0.178, 0.095),
+             (-1.701, 0.142, 0.105, 0.164, 0.18, 0.125), (-0.916, 0.127, 0.128, 0.18, 0.211, 0.102)]
+    sword = [loft("Sword backbone", spine, gunmetal, 0.009)]
+    blade_outline = [(-2.348, 0.009, 0.153, 0.166, 0.176, 0.005), (-2.078, 0.123, 0.146, 0.173, 0.211, 0.079),
+                     (-1.802, 0.148, 0.15, 0.183, 0.229, 0.117), (-1.647, 0.208, 0.15, 0.191, 0.239, 0.151),
+                     (-1.571, 0.143, 0.164, 0.206, 0.244, 0.104), (-0.968, 0.143, 0.182, 0.245, 0.283, 0.107)]
+    sword.append(loft("Honed sword", blade_outline, silver, 0.006))
+    for s in (-1, 1):
+        for mark, color, lift in (
+            ([(0.017, -2.209), (0.093, -1.889), (0.105, -1.709), (0.065, -1.765)], steel, 0.003),
+            ([(0.013, -2.147), (0.044, -2.013), (0.084, -1.81), (0.021, -1.865)], white, 0.006),
+            ([(0.0, -1.836), (0.145, -1.652), (0.089, -1.667), (0, -1.766)], steel, 0.004),
+            ([(0.0, -1.79), (0.107, -1.65), (0, -1.706)], white, 0.008),
+            ([(0.061, -1.587), (0.086, -1.567), (0.086, -1.096), (0.061, -1.111)], gunmetal, 0.004),
+        ):
+            sword.append(marking("Blade engraving", [(s * x, y, top_z(blade_outline, y) + lift)
+                                                      for x, y in mark], color))
+        sword.append(rail("Blade rib", (s * 0.043, -1.54, 0.249), (s * 0.043, -1.045, 0.28),
+                           0.023, 0.018, steel, 0.004))
+    for size, paint, height in ((0.046, gunmetal, 0.007), (0.03, silver, 0.011)):
+        sword.append(marking("Blade stamp", [(x, y, top_z(blade_outline, y) + height) for x, y in
+                                               disc(0, -1.616, size, size * 1.24, 4)], paint))
+    join_as("thrust_sword", sword)
 
-    hood = [(-1.365, 0.165, 0.43, 0.48, 0.535, 0.135), (-0.86, 0.34, 0.45, 0.604, 0.774, 0.251),
-            (-0.36, 0.418, 0.48, 0.74, 0.963, 0.26), (0.018, 0.446, 0.48, 0.80, 1.041, 0.225),
-            (0.18, 0.41, 0.48, 0.78, 1.018, 0.18)]
-    loft("Cobalt beak", hood, blue, 0.019)
-    loft("Smoked blue blister", [(-0.715, 0.032, 0.78, 0.826, 0.843, 0.018),
-                                (-0.435, 0.141, 0.90, 0.971, 1.00, 0.085),
-                                (-0.095, 0.167, 0.956, 1.058, 1.093, 0.098),
-                                (0.098, 0.139, 0.97, 1.069, 1.091, 0.092)], glass, 0.019)
-    for side in (-1, 1):
-        decal("White nose V", hood, [(side * x, y) for x, y in
-              [(0, -1.35), (0.125, -1.33), (0.235, -0.89), (0.166, -0.91), (0.095, -1.295), (0, -1.312)]], white)
-        decal("Brow", hood, [(side * x, y) for x, y in
-              [(0, -0.909), (0.231, -0.727), (0.242, -0.654), (0, -0.867)]], white, 0.024)
-        decal("Visor flash", hood, [(side * x, y) for x, y in
-              [(0.153, -0.54), (0.239, -0.329), (0.205, 0.026), (0.12, 0.069),
-               (0.177, -0.095), (0.16, -0.17), (0.19, -0.156)]], white, 0.015)
+    # Curved red guards on cast hinges, tilted to expose their inner brass faces.
+    def shield_x(y, z):
+        return 0.518 + 0.119 * (y + 1.31) - 0.39 * (z - 0.24)
 
-        # The printed panels share the same inclined plane as the lettering.
-        mask = [(-1.105, 0.483), (-0.84, 0.516), (-0.754, 0.617), (-0.54, 0.691),
-                (-0.615, 0.564), (-0.835, 0.492), (-0.81, 0.452), (-0.41, 0.50),
-                (-0.054, 0.89), (-0.051, 0.948), (-0.69, 0.742), (-1.1, 0.55)]
-        for factor, depth, paint in ((1.05, 0, blue), (1, 0.009, navy), (0.958, 0.015, white)):
-            profile = inset(mask, factor)
-            panel("Sloped mask", [(side * (0.503 + depth + 0.164 * y - 0.49 * (z - 0.65)), y, z)
-                                  for y, z in profile], paint, 0.007)
-        serial_number(side, frame)
-        fin("Wing base", [(-0.592, 0.511), (-0.42, 0.707), (0.096, 0.915), (0.91, 0.687),
-                          (0.785, 0.483), (-0.21, 0.466)], side * 0.448, 0.103, blue, side * 0.09)
-        fin("Lower stripe", [(-0.48, 0.543), (-0.18, 0.67), (0.093, 0.656), (-0.016, 0.544)],
-            side * 0.517, 0.015, navy, bevel=0.002)
-        cylinder("Side rivet", (side * 0.53, -0.166, 0.59), 0.025, 0.01, red, True, 10, 0)
-        # Two staggered swept vanes. Repeated tapered lobes form the flame transfers.
-        for rear in (False, True):
-            start = 0.265 if rear else -0.268
-            stretch = 1.075 if rear else 0.79
-            x = 0.469 if rear else 0.51
-            height = 0.055 if rear else 0
-            def vane(name, profile, paint, offset, thickness):
-                fin(name, [(start + y * stretch, z + height) for y, z in profile],
-                    side * (x + offset), thickness, paint, side * 0.29, 0.011 if offset == 0 else 0, 0.55 + height)
-            vane("Tail vane", [(0, 0.515), (0.075, 0.735), (0.19, 0.818), (0.34, 0.86), (0.406, 1.019),
-                               (0.74, 1.065), (0.792, 0.87), (1.066, 0.846), (0.875, 0.664), (0.37, 0.528)],
-                 blue, 0, 0.057)
-            flame = [(0.07, 0.538), (0.206, 0.659), (0.457, 0.847), (0.488, 0.966), (0.703, 1.007),
-                     (0.692, 0.907), (0.623, 0.842), (0.477, 0.763), (0.661, 0.801), (0.77, 0.797),
-                     (0.705, 0.718), (0.606, 0.688), (0.42, 0.662), (0.62, 0.637), (0.5, 0.582)]
-            vane("Flame keyline", flame, white, 0.029, 0.006)
-            vane("Flame red", inset(flame, 0.91), red, 0.034, 0.006)
-            vane("Flame orange", [(0.142, 0.574), (0.296, 0.702), (0.461, 0.795), (0.398, 0.691),
-                                  (0.576, 0.73), (0.365, 0.651), (0.514, 0.621)], amber, 0.039, 0.006)
-            vane("Flame tip", [(0.13, 0.563), (0.37, 0.71), (0.312, 0.632), (0.456, 0.615)], yellow, 0.044, 0.005)
-        box("Rear hinge", (side * 0.331, 0.634, 0.67), (0.102, 0.886, 0.328), frame, 0.022)
-        box("Rear rail", (side * 0.332, 0.641, 0.842), (0.081, 0.834, 0.048), navy, 0.009)
-        box("Tail lamp", (side * 0.3, 1.062, 0.416), (0.246, 0.136, 0.075), ruby, 0.018)
-    lens = cylinder("Beak jewel", (0, -1.179, 0.639), 0.048, 0.029, red, vertices=16, bevel=0.006)
-    lens.rotation_euler.x = 0.44
-    box("Rear motor", (0, 0.602, 0.602), (0.592, 0.96, 0.315), frame)
-    for y in (0.3, 0.43, 0.56, 0.69):
-        box("Motor rib", (0, y, 0.76), (0.524, 0.036, 0.056), navy, 0.008)
-    box("Tail bridge", (0, 1.016, 0.84), (0.895, 0.224, 0.094), blue, 0.015)
+    guard = [(-1.041, 0.209), (-1.06, 0.351), (-1.146, 0.468), (-1.216, 0.499),
+             (-1.359, 0.449), (-1.521, 0.365), (-1.677, 0.24), (-1.782, 0.113),
+             (-1.611, 0.085), (-1.428, 0.089), (-1.229, 0.124), (-1.103, 0.158)]
+    for s in (-1, 1):
+        cylinder("Guard hinge", (s * 0.196, -1.173, 0.309), 0.163, 0.112, gold, vertices=24, bevel=0.016)
+        cylinder("Hinge boss", (s * 0.196, -1.173, 0.378), 0.109, 0.056, gold, vertices=12, bevel=0.006)
+        rail("Guard fork", (s * 0.178, -1.129, 0.31), (s * 0.443, -1.225, 0.304), 0.119, 0.119, gold, 0.014)
+        cover = side_panel(s, "Silver cheek", guard, shield_x, 0.087, silver, 0.018)
+        cover(inset(guard, 0.863), gunmetal)
+        cover(inset(guard, 0.811), gold, 2)
+        cover(inset(guard, 0.772), ruby, 3)
+        cover([(-1.16, 0.298), (-1.226, 0.436), (-1.368, 0.38), (-1.53, 0.286),
+               (-1.636, 0.188), (-1.417, 0.237)], red, 4)
+        cover([(-1.23, 0.422), (-1.382, 0.362), (-1.55, 0.264), (-1.371, 0.35)], silver, 5)
+        cover([(-1.172, 0.322), (-1.324, 0.256), (-1.571, 0.208), (-1.381, 0.226),
+               (-1.345, 0.143), (-1.347, 0.22), (-1.194, 0.28)], navy, 5)
+        cover([(-1.312, 0.401), (-1.343, 0.247), (-1.382, 0.228)], navy, 5)
+        for k, (radius, ink) in enumerate(((0.048, frame), (0.034, steel), (0.026, jewel))):
+            cover(disc(-1.356, 0.247, radius, radius), ink, 6 + k)
+        cover(disc(-1.363, 0.257, 0.008, 0.008), white, 9)
+        side_panel(s, "Brass lining", inset(guard, 0.922),
+                   lambda y, z: shield_x(y, z) - 0.08, 0.013, gold)
+    cylinder("Blade lock", (0, -1.174, 0.403), 0.171, 0.087, gold, vertices=24, bevel=0.015)
+    cylinder("Blade lock ring", (0, -1.174, 0.446), 0.141, 0.031, gunmetal, vertices=24, bevel=0.005)
+
+    # A common slope keeps the chevrons, jewel and visor seated on the nose.
+    def crown_z(y):
+        return 1.18 + 0.465 * y
+
+    def mask_x(y, z):
+        return 0.555 + 0.38 * y - 0.49 * (z - 0.7)
+
+    cowl = [(-1.398, 0.023, 0.476, 0.507, crown_z(-1.398), 0.011),
+            (-1.204, 0.151, 0.469, 0.541, crown_z(-1.204), 0.107),
+            (-1.035, 0.2, 0.476, 0.605, crown_z(-1.035), 0.179),
+            (-0.702, 0.249, 0.548, 0.76, crown_z(-0.702), 0.226),
+            (-0.315, 0.315, 0.561, 0.89, 0.965, 0.271),
+            (-0.035, 0.338, 0.556, 0.981, 1.022, 0.253),
+            (0.14, 0.367, 0.512, 0.924, 0.992, 0.219)]
+    loft("Pearl nose fairing", cowl, white, 0.014)
+    chin = [(y + 0.016, w * 0.967, lo - 0.035, lo, lo + 0.051, hi * 0.92)
+            for y, w, lo, mid, top, hi in cowl]
+    loft("Recessed lower fairing", chin, navy, 0.011)
+
+    def print_nose(name, points, ink, lift=0.006):
+        return marking(name, [(x, y, crown_z(y) + lift) for x, y in points], ink)
+
+    brow = [(0, -1.353), (0.099, -1.15), (0.143, -0.975), (0, -0.934),
+            (-0.143, -0.975), (-0.099, -1.15)]
+    for i, paint in enumerate((gunmetal, silver, navy)):
+        print_nose("Beak outline", inset(brow, 1 - i * 0.064), paint, 0.006 + i * 0.003)
+    # The jewel follows the nose plane, including the bevel on its bezel.
+    normal = Vector((0, -0.465, 1)).normalized()
+    origin = (0, -1.155, crown_z(-1.155))
+    lathe("Lens socket", origin, normal, [(0.008, 0.064), (0.019, 0.064), (0.025, 0.054)], frame)
+    lathe("Lens rim", origin, normal, [(0.022, 0.055), (0.029, 0.053), (0.029, 0.044)], steel)
+    lathe("Crimson beacon", origin, normal, [(0.027, 0.045), (0.038, 0.039), (0.046, 0.023)], red)
+
+    # A high blue canopy with a narrow centre crease and white lightning on each shoulder.
+    visor = [(-0.934, 0.012, 0.725, 0.744, 0.762, 0.006),
+             (-0.746, 0.153, 0.807, 0.851, 0.909, 0.029),
+             (-0.515, 0.243, 0.9, 0.957, 1.05, 0.062),
+             (-0.279, 0.293, 0.954, 1.03, 1.148, 0.093),
+             (-0.127, 0.306, 0.967, 1.066, 1.176, 0.094),
+             (0.035, 0.296, 0.968, 1.068, 1.169, 0.083),
+             (0.173, 0.205, 0.954, 1.018, 1.079, 0.049)]
+    loft("Blue cockpit", visor, azure, 0.022)
+    for s in (-1, 1):
+        def shoulder(index, t):
+            y, width, _, z, top, flat = visor[index]
+            return (s * (flat + t * (width - flat)), y, top + t * (z - top) + 0.007)
+
+        # Break the feather graphic at the same stations as the canopy.
+        flashes = [(0.79, 0.82), (0.56, 0.86), (0.53, 0.85), (0.23, 0.77),
+                   (0.035, 0.46), (0.808, 0.837)]
+        for k in range(1, len(visor) - 1):
+            left, right = flashes[k - 1]
+            next_left, next_right = flashes[k]
+            marking("Pearl lightning", [shoulder(k, left), shoulder(k, right),
+                                        shoulder(k + 1, next_right), shoulder(k + 1, next_left)], white)
+        tip = Vector(shoulder(2, 0.27)).lerp(Vector(shoulder(1, 0.27)), 0.105)
+        marking("Visor slit", [shoulder(2, 0.018), shoulder(2, 0.335), tip], navy)
+        print_nose("Beak pinstripe", [(s * x, y) for x, y in
+                   [(0.06, -1.265), (0.164, -0.96), (0.096, -0.918), (0.152, -0.96)]],
+                   gunmetal, 0.005)
+
+        # Cut-out side armour surrounds a deep blue air duct.
+        vent = [(-0.979, 0.502), (-0.657, 0.646), (-0.431, 0.738), (-0.379, 0.565),
+                (-0.737, 0.457)]
+        inlet = side_panel(s, "Side intake", vent, lambda y, z: mask_x(y, z) - 0.049, 0.097, navy)
+        inlet(inset(vent, 0.863), frame)
+        inlet([(-0.882, 0.509), (-0.539, 0.622), (-0.553, 0.59), (-0.745, 0.504)], blue, 2)
+        armour = [(-1.242, 0.511), (-1.008, 0.486), (-0.853, 0.588), (-0.493, 0.708),
+                  (-0.58, 0.58), (-0.784, 0.499), (-0.752, 0.43), (-0.411, 0.521),
+                  (-0.046, 0.801), (0.054, 1.017), (0.028, 1.066), (-0.719, 0.763), (-1.078, 0.607)]
+        cheek = side_panel(s, "Pearl side mask", armour, mask_x, 0.049, navy, 0.008)
+        # Inset along the winding contour to preserve the concave vent.
+        enamel = [(-1.183, 0.523), (-1.003, 0.505), (-0.846, 0.603), (-0.463, 0.733),
+                  (-0.575, 0.57), (-0.765, 0.492), (-0.743, 0.45), (-0.413, 0.54),
+                  (-0.059, 0.812), (0.039, 1.018), (0.023, 1.046), (-0.718, 0.749), (-1.072, 0.593)]
+        cheek(enamel, white)
+        cheek([(-0.762, 0.64), (-0.136, 0.877), (0.012, 1.01),
+               (-0.14, 0.888), (-0.718, 0.664)], gunmetal, 2)
+        lettering(s, "CG-01S", -0.319, 0.861, 0.337, 0.059, 0.4, mask_x, frame, 0.008)
+        for y, z in [(-0.727, 0.483), (-0.552, 0.534), (-0.421, 0.573), (-0.074, 0.95)]:
+            cheek(disc(y, z, 0.01, 0.01, 10), gunmetal, 4)
+        cheek([(-1.17, 0.525), (-0.995, 0.624), (-0.909, 0.659), (-1.065, 0.52)], navy, 3)
+        cheek([(-1.027, 0.515), (-0.866, 0.681), (-0.763, 0.724), (-0.949, 0.546)], navy, 3)
+        # Small swept canards cross the body diagonally above the front wheels.
+        fin("Wing socket", [(-0.471, 0.536), (-0.34, 0.665), (0.102, 0.841), (0.829, 0.726),
+                            (0.809, 0.538), (-0.012, 0.484)], s * 0.414, 0.085, navy, s * 0.047)
+        rail("Wing spar", (s * 0.391, -0.203, 0.651), (s * 0.624, -0.191, 0.67),
+             0.117, 0.079, blue, 0.013)
+        wing = [(0.388, -0.557), (0.533, -0.493), (0.886, -0.121), (0.87, 0.131),
+                (0.547, 0.03), (0.405, -0.146)]
+
+        def wing_plane(outline, lift):
+            return [(s * (0.453 + (x - 0.4) * 0.78), -0.507 + (y + 0.557) * 0.76,
+                     0.82 - 0.27 * (x - 0.45) + 0.407 * (y + 0.08) + lift) for x, y in outline]
+
+        panel("Swept winglet", wing_plane(wing, -0.048), blue, 0.048, 0.011)
+        marking("Winglet rebate", wing_plane(inset(wing, 0.916), 0.003), navy)
+        marking("Winglet panel", wing_plane(inset(wing, 0.855), 0.005), azure)
+        for i in range(2):
+            dy = i * 0.087
+            groove = [(0.506, -0.426 + dy), (0.635, -0.259 + dy), (0.809, -0.121 + dy),
+                      (0.79, -0.169 + dy), (0.65, -0.3 + dy)]
+            panel("Canard groove", wing_plane(groove, 0.006), navy, 0.008, 0.003)
+        marking("Wingtip socket", wing_plane([(0.618, -0.039), (0.816, -0.007), (0.822, 0.068)],
+                                              0.01), navy)
+        for x, y, ink in ((0.77, 0.018, red), (0.716, -0.003, silver)):
+            panel("Wingtip bolt", wing_plane(disc(x, y, 0.018, 0.017), 0.013), ink, 0.008, 0.002)
+
+        # Staggered fins carry a red-to-gold transfer. Vertex colours follow the flame tips.
+        vane = [(0, 0.49), (0.074, 0.734), (0.154, 0.857), (0.304, 0.923), (0.39, 1.105),
+                (0.72, 1.178), (0.792, 0.975), (1.011, 0.951), (0.897, 0.783),
+                (0.752, 0.651), (0.43, 0.529), (0.178, 0.479)]
+        plume = [(0.063, 0.534), (0.158, 0.66), (0.281, 0.798), (0.371, 0.928),
+                 (0.428, 1.058), (0.662, 1.111), (0.664, 1.045), (0.642, 0.981),
+                 (0.592, 0.926), (0.513, 0.88), (0.418, 0.835), (0.556, 0.862),
+                 (0.668, 0.888), (0.775, 0.886), (0.737, 0.825), (0.673, 0.772),
+                 (0.589, 0.742), (0.357, 0.691), (0.471, 0.691), (0.632, 0.703),
+                 (0.585, 0.65), (0.512, 0.614), (0.408, 0.585), (0.248, 0.559)]
+        for start, stretch, x, rise in ((0.383, 0.95, 0.431, 0.062), (-0.193, 0.761, 0.529, 0)):
+            def profile(points):
+                return [(start + y * stretch, z + rise) for y, z in points]
+
+            def fin_x(y, z):
+                return x + 0.062 * (z - 0.55 - rise) + 0.068 * y
+
+            transfer = side_panel(s, "Flame vane", profile(vane), fin_x, 0.069, blue, 0.012)
+            transfer(profile(inset(vane, 0.931)), navy)
+            transfer(profile(plume), silver, 2)
+            paint = transfer(profile(inset(plume, 0.929)), flame, 3)
+            gradient = paint.data.color_attributes.new(name="Flame", type='FLOAT_COLOR', domain='POINT')
+            for vertex in paint.data.vertices:
+                t = max(0, min(1, (vertex.co.z - rise - 0.553) / 0.467))
+                gradient.data[vertex.index].color = (0.86 - 0.22 * t, 0.017 + 0.57 * (1 - t)**2, 0.005, 1)
+
+        box("Rear hinge", (s * 0.329, 0.594, 0.633), (0.107, 0.924, 0.314), frame, 0.022)
+        box("Rear rail", (s * 0.332, 0.641, 0.796), (0.085, 0.834, 0.06), navy, 0.01)
+        box("Tail lamp bezel", (s * 0.295, 1.036, 0.438), (0.258, 0.149, 0.121), frame, 0.023)
+        box("Tail lamp", (s * 0.295, 1.112, 0.44), (0.19, 0.05, 0.066), ruby, 0.009)
+        rail("Bridge pillar", (s * 0.326, 0.877, 0.756), (s * 0.421, 1.018, 0.928),
+             0.117, 0.134, blue, 0.01)
+        for y in (0.32, 0.746):
+            cylinder("Deck bolt", (s * 0.331, y, 0.824), 0.026, 0.014, gunmetal, vertices=8, bevel=0.003)
+    box("Rear motor", (0, 0.607, 0.576), (0.603, 0.98, 0.307), frame, 0.032)
+    cylinder("Fan ring", (0, 0.543, 0.735), 0.259, 0.046, gunmetal, vertices=36, bevel=0.009)
+    cylinder("Air intake", (0, 0.543, 0.765), 0.232, 0.021, frame, vertices=36, bevel=0.006)
+    for i in range(10):
+        a = i * pi / 5
+        vane = [(r * cos(a + t), 0.543 + r * sin(a + t), z) for r, t, z in
+                [(0.054, 0.09, 0.781), (0.223, 0.44, 0.802), (0.227, 0.61, 0.774), (0.061, 0.33, 0.774)]]
+        panel("Fan blade", vane, gunmetal, 0.012)
+    cylinder("Fan cap", (0, 0.543, 0.79), 0.074, 0.047, frame, vertices=18, bevel=0.008)
+    cylinder("Fan bolt", (0, 0.543, 0.815), 0.033, 0.012, steel, vertices=6, bevel=0.002)
+    for y in (0.34, 0.74):
+        box("Motor brace", (0, y, 0.812), (0.602, 0.043, 0.038), frame, 0.007)
+    box("Tail bridge", (0, 1.013, 0.934), (0.951, 0.216, 0.086), blue, 0.018)
+    box("Bridge inset", (0, 1.015, 0.977), (0.712, 0.164, 0.01), navy, 0.005)
+    bpy.ops.object.text_add(location=(0, 1.015, 0.984))
+    logo = bpy.context.object
+    logo.data.body = "CRUSH GEAR"
+    logo.data.align_x = 'CENTER'
+    logo.data.align_y = 'CENTER'
+    logo.data.shear = 0.23
+    logo.data.offset = 0.001
+    logo.data.size = 0.088
+    logo.data.resolution_u = 2
+    bpy.ops.object.convert(target='MESH')
+    finish(bpy.context.object, "Bridge lettering", silver)
+    box("Canopy backplate", (0, 0.146, 0.862), (0.672, 0.046, 0.236), navy, 0.018)
+    for z in (0.819, 0.879, 0.939):
+        box("Cabin vents", (0, 0.174, z), (0.52, 0.045, 0.029), frame, 0.007)
+    for z in (0.493, 0.548, 0.603, 0.658):
+        box("Exhaust slots", (0, 1.098, z), (0.394, 0.026, 0.022), gunmetal, 0.006)
+    finish_painted_model()
 
 
 def vortex():
@@ -878,6 +1108,73 @@ def phoenix():
         box("Tail light", (side * 0.266, 1.029, 0.564), (0.148, 0.091, 0.062), ruby, 0.015)
 
 
+def cutter_link(name, enamel, black, graphite, pin, edge):
+    # A whole crossbar shares one material and one draw call, including its three black teeth.
+    parts = [cylinder("Chain pin", (0, 0, 0), 0.019, 0.493, pin, True, 10, 0.002)]
+    for x in (-0.171, 0, 0.171):
+        parts.append(box("Link", (x, 0, 0.004), (0.119, 0.097, 0.043), graphite, 0.009))
+        parts.append(fin("Cutter", [(-0.033, 0.019), (-0.03, 0.047), (-0.044, 0.072),
+                                    (0.005, 0.064), (0.041, 0.019)], x, 0.102, black, bevel=0.004))
+        parts.append(fin("Cutting edge", [(-0.044, 0.066), (-0.045, 0.074), (-0.019, 0.07),
+                                          (-0.021, 0.063)], x, 0.103, edge, bevel=0.001))
+    for part in parts:
+        tint = part.data.materials[0].diffuse_color
+        paint = part.data.color_attributes.new(name="Finish", type='FLOAT_COLOR', domain='POINT')
+        for point in paint.data:
+            point.color = tint
+        part.data.materials[0] = enamel
+    return join_as(name, parts)
+
+
+def jaw_chain(black, graphite, steel, ochre):
+    """Three rows of cutters moving over the nose, around the tip and back under the jaw."""
+    front, rear = Vector((0, -1.84, 0.18)), Vector((0, -1.045, 0.349))
+    radius = 0.084
+    axis = (rear - front).normalized()
+    slope = atan2(axis.z, axis.y)
+    span = (rear - front).length
+    half = span + pi * radius
+    rail("Chain guide", front, rear, 0.491, 0.116, black)
+    for center in (front, rear):
+        cylinder("Track roller", center, 0.06, 0.583, graphite, True, 20, 0.005)
+    # Leave the full arc of the return sprocket clear under the mask.
+    box("Throat", (0, -0.994, 0.564), (0.611, 0.25, 0.09), ochre, 0.017)
+    for side in (-1, 1):
+        box("Throat side", (side * 0.278, -0.993, 0.457), (0.055, 0.246, 0.19), ochre, 0.014)
+        offset = Vector((side * 0.27, 0, 0))
+        rail("Guide cheek", front + offset, rear + offset, 0.038, 0.096, graphite)
+
+    enamel = material("Hardened chain", "#ffffff", 0.48, 0.31)
+    colors = enamel.node_tree.nodes.new("ShaderNodeVertexColor")
+    colors.layer_name = "Finish"
+    enamel.node_tree.links.new(colors.outputs["Color"], enamel.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+    # Four brass pins make the travel readable even at speeds close to the display refresh rate.
+    master = cutter_link("chain_00", enamel, black, graphite, ochre, steel)
+    regular = cutter_link("chain_01", enamel, black, graphite, steel, graphite)
+
+    scene = bpy.context.scene
+    scene.render.fps = 30
+    scene.frame_start, scene.frame_end = 0, 96
+    count = 20
+    for i in range(count):
+        link = master if i % 5 == 0 else regular
+        if i >= 2:
+            link = bpy.data.objects.new(f"chain_{i:02d}", link.data)
+            bpy.context.collection.objects.link(link)
+        for frame in range(scene.frame_end + 1):
+            # Each half consists of one straight run and a half-turn. Keep angles continuous at the seam.
+            turn, distance = divmod((frame / scene.frame_end + i / count) * 2 * half, half)
+            sign = -1 if turn % 2 else 1
+            pivot = rear if sign < 0 else front
+            angle = slope + turn * pi + max(0, distance - span) / radius
+            normal = Vector((0, -sin(angle), cos(angle)))
+            link.location = pivot + axis * (sign * max(0, span - distance)) + normal * radius
+            link.rotation_euler.x = angle
+            link.keyframe_insert(data_path="location", frame=frame)
+            link.keyframe_insert(data_path="rotation_euler", index=0, frame=frame)
+    scene.frame_set(0)
+
+
 def tyrex():
     maroon = material("Garnet shell", "#681d2b", 0.28, 0.29, 0.24)
     red = material("Crimson ridges", "#8c2735", 0.31, 0.27)
@@ -892,22 +1189,7 @@ def tyrex():
     cyan = material("Ion blue", "#00bcf6", 0.33, 0.15, 0.35)
     chassis('crusher', 0.864, (-0.518, 0.623), (black, silver, steel), black, steel)
 
-    # Three toothed tracks return beneath the sloping jaw.
-    loft("Lower jaw", [(-1.912, 0.374, 0.067, 0.128, 0.161, 0.283),
-                       (-1.492, 0.509, 0.065, 0.196, 0.241, 0.328),
-                       (-0.873, 0.431, 0.102, 0.348, 0.398, 0.34)], black)
-    for y, z in ((-1.875, 0.153), (-1.056, 0.348)):
-        cylinder("Track roller", (0, y, z), 0.089, 0.591, graphite, True, 16, 0.007)
-    for i in range(8):
-        y = -1.902 + 0.123 * i
-        z = 0.164 + 0.029 * i
-        cylinder("Chain link pin", (0, y, z), 0.029, 0.563, graphite, True, 10, 0.003)
-        for x in (-0.178, 0, 0.178):
-            link = box("Tread", (x, y, z + 0.028), (0.093, 0.126, 0.108), graphite, 0.013)
-            link.rotation_euler.x = 0.232
-            tooth = box("Track tooth", (x, y + 0.023, z + 0.092), (0.101, 0.052, 0.065), black, 0.008)
-            tooth.rotation_euler.x = -0.255
-    box("Throat", (0, -0.994, 0.491), (0.571, 0.25, 0.23), ochre, 0.033)
+    jaw_chain(black, graphite, steel, ochre)
     for side in (-1, 1):
         plate("Jaw skid", [(side * x, y) for x, y in
               [(0.263, -1.919), (0.522, -1.848), (0.794, -1.511), (0.608, -1.046), (0.319, -1.064)]],
@@ -1108,8 +1390,271 @@ def mantis():
           0.66, 0.74, moss, 0.018)
 
 
+def onyx():
+    """Black armour, a sliding spear with twin rollers and two sizes of claw drum."""
+    black = material("Obsidian lacquer", "#0d0d13", 0.32, 0.255, 0.31)
+    edge = material("Graphite ridges", "#202029", 0.47, 0.315, 0.19)
+    iron = material("Blue gunmetal", "#3a424d", 0.64, 0.285, 0.18)
+    rubber = material("Recesses and tires", "#09090d", 0.05, 0.63)
+    red = material("Vermilion enamel", "#b22a10", 0.48, 0.39, 0.08)
+    wine = material("Burgundy transfers", "#301c21", 0.31, 0.46)
+    bronze = material("Burnished border", "#9c584a", 0.53, 0.325)
+    silver = material("Satin nickel", "#bfc4cb", 0.54, 0.29)
+    ivory = material("Printed lettering", "#f3e4d7", 0.09, 0.45)
+
+    def mirror_pair(label, pieces):
+        # One GLB mesh, two independent axle pivots. All rotations are local to the axle.
+        right = join_as("spin_" + label + "_right", pieces)
+        left = right.copy()
+        left.name = "spin_" + label + "_left"
+        left.location.x *= -1
+        left.scale.x = -1
+        bpy.context.collection.objects.link(left)
+        return left, right
+
+    # A narrow black spear passes between the rollers. Its raised silver dart meets the axle.
+    spear = [(-2.08, 0.019, 0.07, 0.095, 0.108, 0.009), (-1.58, 0.229, 0.069, 0.168, 0.373, 0.079),
+             (-1.46, 0.243, 0.081, 0.204, 0.412, 0.113), (-1.22, 0.168, 0.116, 0.29, 0.405, 0.144),
+             (-0.91, 0.134, 0.14, 0.252, 0.331, 0.112)]
+    ram = [loft("Piercing wedge", spear, black, 0.009),
+           cylinder("Roller spindle", (0, -1.51, 0.234), 0.082, 0.68, iron, True, 12, 0)]
+    # Split the inlay at the folds so it stays above the angled facets.
+    inlay = [(-1.986, 0.003), (-1.58, 0.069), (-1.46, 0.107), (-1.25, 0.07)]
+    for (y0, w0), (y1, w1) in zip(inlay, inlay[1:]):
+        ram.append(marking("Arrow inlay", [(x, y, top_z(spear, y) + 0.006) for x, y in
+                                           [(-w0, y0), (w0, y0), (w1, y1), (-w1, y1)]], silver))
+    for s in (-1, 1):
+        ram.append(marking("Blade grind", [(s * 0.038, -2.005, 0.121), (s * 0.216, -1.578, 0.197),
+                                            (s * 0.161, -1.564, 0.28)], edge, (s, 0, 1)))
+        ram.append(cylinder("Blade pivot", (s * 0.075, -1.477, 0.414), 0.017, 0.013, edge, False, 8, 0))
+    slide = join_as("thrust_ram", ram)
+    hub = (0.495, -1.51, 0.234)
+    roller = [lathe("Roller core", hub, (1, 0, 0),
+                    [(-0.237, 0.105), (-0.19, 0.156), (0.197, 0.156), (0.219, 0.145)], rubber, 16),
+              lathe("Spindle collar", hub, (1, 0, 0),
+                    [(-0.254, 0.105), (-0.247, 0.138), (-0.22, 0.143)], edge, 12)]
+    for x in (-0.143, 0, 0.143):
+        sleeve = lathe("Breaker sleeve", hub, (1, 0, 0),
+                       [(x - 0.064, 0.167), (x - 0.053, 0.184), (x + 0.053, 0.187),
+                        (x + 0.067, 0.17)], edge, 16)
+        # Keep the shoulders crisp while rounding the rolling surface.
+        for face in sleeve.data.polygons:
+            face.use_smooth = abs(face.normal.x) < 0.2
+        roller.append(sleeve)
+    for i in range(3):
+        a = 2 * pi * i / 3
+        y, z = hub[1] + 0.091 * sin(a), hub[2] + 0.091 * cos(a)
+        roller.append(lathe("Roller port", (0.712, y, z), (1, 0, 0),
+                            [(-0.01, 0.075), (0.009, 0.069), (0.009, 0.056)], iron, 8))
+        roller.append(cylinder("Port recess", (0.723, y, z), 0.054, 0.006, rubber, True, 8, 0))
+    for drum_part in mirror_pair("roller", roller):
+        drum_part.parent = slide
+
+    # Rear wheels sit under the winglets. Front drums have longer two-prong jaws.
+    for label, x, y, r, length in (("front", 0.548, -0.754, 0.264, 1.107),
+                                   ("rear", 0.485, 0.263, 0.31, 1.012)):
+        hub = (x, y, r)
+        axis = (1, 0, 0)
+        parts = [lathe("Tire", hub, axis, [(-0.05, r * 0.81), (-0.012, r), (0.045, r),
+                                          (0.077, r * 0.93)], rubber, 20),
+                 lathe("Flared bell", hub, axis, [(0.04, r * 0.95), (0.082, r * 0.96),
+                                                  (0.261, r * 0.79), (0.282, r * 0.72),
+                                                  (0.282, r * 0.56)], iron if label == "front" else edge, 16),
+                 lathe("Drive hub", hub, axis, [(0.264, r * 0.66), (0.338, r * 0.64),
+                                               (0.361, r * 0.54), (0.353, r * 0.38)], black, 12),
+                 lathe("Hub recess", hub, axis, [(0.354, r * 0.4), (0.372, r * 0.38)], rubber, 10)]
+        for i in range(8):
+            a = i * pi / 4
+            ridge = box("Cast rib", (x + 0.16, y + r * 0.88 * cos(a), r + r * 0.88 * sin(a)),
+                        (0.209, 0.017, 0.019), edge if label == 'front' else black, 0)
+            ridge.rotation_euler.order = "ZYX"
+            ridge.rotation_euler = (a, 0, -atan2(r * 0.17, 0.179))
+            parts.append(ridge)
+        parts.append(lathe("Bell rim", hub, axis, [(0.031, r * 0.965), (0.039, r * 1.001),
+                                                  (0.058, r * 1.001), (0.071, r * 0.949)], iron, 16))
+        parts.append(lathe("Axle socket", hub, axis, [(0.367, 0.07), (0.385, 0.064), (0.385, 0.045)],
+                           iron, 8))
+        parts.append(cylinder("Axle recess", (x + 0.386, y, r), 0.043, 0.006, rubber, True, 6, 0))
+        for sign in (-1, 1):
+            # Hooked ends, with a step on the outer edge like a cast claw.
+            profile = [(x + 0.289, 0.45), (x + 0.306, 0.71), (length - 0.109, 0.71),
+                       (length, 0.458), (length - 0.011, 0.362), (length - 0.08, 0.48),
+                       (x + 0.362, 0.35)]
+            verts = [(u, y + v, r + sign * h * r) for v in (-0.061, 0.061) for u, h in profile]
+            n = len(profile)
+            faces = [tuple(range(n)), tuple(range(n, n * 2))]
+            faces += [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
+            parts.append(mesh_object("Hook", verts, faces, edge, 0.006))
+            parts.append(box("Square dog", (x + 0.373, y + sign * 0.125, r), (0.085, 0.06, 0.218), black, 0))
+        mirror_pair(label, parts)
+        cylinder("Through axle", (0, y, r), 0.119, 2 * x, iron, True, 12, 0)
+
+    frame = [(-1.235, 0.186, 0.174, 0.366, 0.48, 0.159), (-1.017, 0.38, 0.12, 0.457, 0.535, 0.32),
+             (-0.352, 0.41, 0.093, 0.52, 0.634, 0.321), (0.397, 0.414, 0.11, 0.556, 0.69, 0.341),
+             (0.947, 0.33, 0.27, 0.578, 0.667, 0.248)]
+    loft("Drive case", frame, rubber, 0.013)
+    box("Sliding guide", (0, -1.136, 0.334), (0.404, 0.365, 0.22), edge, 0.014)
+    for s in (-1, 1):
+        box("Front axle block", (s * 0.423, -0.792, 0.303), (0.157, 0.426, 0.348), black, 0.031)
+        for y in (-0.464, -0.362, -0.26, -0.158):
+            box("Crankcase rib", (s * 0.418, y, 0.378), (0.062, 0.049, 0.373), edge, 0)
+        rail("Suspension link", (s * 0.24, -1.16, 0.203), (s * 0.408, -0.713, 0.344), 0.065, 0.094, iron, 0)
+        rail("Damper sleeve", (s * 0.265, -1.101, 0.218), (s * 0.34, -0.912, 0.282),
+             0.099, 0.128, black, 0.012)
+        cylinder("Guide pin", (s * 0.256, -1.189, 0.344), 0.047, 0.051, iron, True, 8, 0)
+        cylinder("Guide socket", (s * 0.282, -1.189, 0.344), 0.028, 0.008, rubber, True, 6, 0)
+
+    # Central beak and its wrap-around red chevron.
+    hood = [(-1.372, 0.028, 0.446, 0.489, 0.54, 0.019), (-1.18, 0.123, 0.474, 0.599, 0.677, 0.064),
+            (-0.934, 0.198, 0.489, 0.727, 0.854, 0.116), (-0.364, 0.302, 0.535, 0.869, 1.095, 0.178),
+            (0.015, 0.394, 0.613, 0.932, 1.052, 0.209), (0.731, 0.378, 0.62, 0.935, 1.019, 0.274),
+            (1.112, 0.231, 0.659, 0.896, 0.956, 0.177)]
+    loft("Swept cowl", hood, black, 0.014)
+    for s in (-1, 1):
+        marking("Vermilion mask", [(x * s, y, top_z(hood, y) + 0.007) for x, y in
+                                    [(0, -1.305), (0.05, -1.245), (0.081, -1.10), (0, -1.161)]], red)
+        marking("Mask return", [(s * 0.05, -1.245, 0.638), (s * 0.122, -1.179, 0.606),
+                                (s * 0.201, -0.934, 0.735), (s * 0.118, -0.934, 0.861),
+                                (s * 0.081, -1.1, 0.742)], red)
+        marking("Mask side", [(s * 0.122, -1.179, 0.606), (s * 0.201, -0.934, 0.735),
+                              (s * 0.201, -0.934, 0.655), (s * 0.158, -1.085, 0.584)], red, (s, 0, 0))
+        rail("Jaw bevel", (s * 0.025, -1.358, 0.453), (s * 0.23, -0.82, 0.529), 0.036, 0.035, edge, 0)
+
+    def badge(outline, paint, rise):
+        return marking("Hood badge", [(x, y, top_z(hood, y) + rise) for x, y in outline], paint)
+
+    shield = [(0, -0.928), (0.154, -0.477), (0.128, -0.38), (0, -0.444),
+              (-0.128, -0.38), (-0.154, -0.477)]
+    for k, paint in enumerate((silver, wine, bronze, black)):
+        badge(inset(shield, 1 - k * 0.093), paint, 0.009 + 0.004 * k)
+    for y, radius, paint, rise in ((-0.61, 0.071, bronze, 0.026), (-0.614, 0.049, silver, 0.031),
+                                   (-0.626, 0.037, black, 0.035), (-0.757, 0.029, bronze, 0.031)):
+        badge(disc(0, y, radius, radius * 1.19), paint, rise)
+    for s in (-1, 1):
+        badge([(s * x, y) for x, y in [(0.045, -0.654), (0.061, -0.577), (0.038, -0.525),
+                                        (0.113, -0.465), (0.08, -0.58)]], silver, 0.034)
+        blade("Cockpit ridge", [(s * 0.09, -0.952, 0.848), (s * 0.178, -0.526, 1.039),
+                                 (s * 0.256, -0.183, 1.09), (s * 0.313, 0.137, 1.082)],
+              [0.035, 0.047, 0.069, 0.017], 0.072, edge)
+        for y in (-0.886, -0.727):
+            x, z = 0.121 + (y + 0.95) * 0.194, 0.854 + (y + 0.95) * 0.448
+            for radius, offset, ink in [(0.036, 0, iron), (0.023, 0.006, rubber)]:
+                marking("Hood rivet", [(s * (x + dv * 0.8), y + du, z + du * 0.42 - dv + offset)
+                                       for du, dv in disc(0, 0, radius, radius * 0.74, 10)], ink)
+    fin("Forward horn", [(-0.492, 1.044), (-0.367, 1.177), (-0.067, 1.343), (-0.124, 1.153),
+                         (-0.074, 1.053), (-0.336, 1.01)], 0, 0.082, black, bevel=0.007)
+
+    def cheek_x(y, z):
+        return 0.565 + 0.275 * y - 0.47 * (z - 0.74)
+
+    def belt_x(y, z):
+        return 0.579 + 0.071 * y - 0.18 * (z - 0.81)
+
+    def tail_x(y, z):
+        return 0.504 - 0.172 * y - 0.544 * (z - 0.98)
+
+    cheek = [(-1.055, 0.553), (-0.943, 0.803), (-0.824, 0.871), (-0.442, 1.015),
+             (-0.34, 0.994), (-0.258, 0.816), (-0.405, 0.631), (-0.782, 0.557)]
+    belt = [(-0.456, 0.854), (-0.188, 0.749), (0.383, 0.739), (0.701, 0.931),
+            (0.658, 1.024), (0.011, 0.911), (-0.262, 0.932)]
+    nameplate = [(0.347, 1.008), (0.43, 1.181), (0.999, 1.251), (1.044, 1.064)]
+    for s in (-1, 1):
+        flank = side_panel(s, "Side armour", belt, belt_x, 0.242, black)
+        foil = [(-0.28, 0.854), (-0.131, 0.779), (0.206, 0.78), (0.278, 0.92), (-0.099, 0.877)]
+        flank(foil, bronze)
+        flank(inset(foil, 0.912), wine, 2)
+        lettering(s, "CRUSH", -0.024, 0.854, 0.253, 0.041, 0.052, belt_x, ivory)
+        lettering(s, "GEAR", 0.01, 0.803, 0.195, 0.036, 0.043, belt_x, ivory)
+        for radius, mat, layer in ((0.059, silver, 3), (0.043, black, 4), (0.017, iron, 5)):
+            flank(disc(0.258, 0.856, radius, radius * 1.18), mat, layer)
+
+        gill = side_panel(s, "Fluted cheek", cheek, cheek_x, 0.123, black)
+        gill(inset(cheek, 0.936), bronze)
+        gill(inset(cheek, 0.91), wine, 2)
+        for i in range(4):
+            dy = 0.144 * i
+            stripe = [(-1.003 + dy, 0.578 + 0.016 * i), (-0.935 + dy, 0.775 + 0.045 * i),
+                      (-0.807 + dy, 0.812 + 0.045 * i), (-0.891 + dy, 0.58 + 0.02 * i)]
+            gill(stripe, black, 3)
+            gill([stripe[0], stripe[1], (stripe[1][0] + 0.016, stripe[1][1]), (-0.992 + dy, stripe[0][1])],
+                 iron, 4)
+        gill([(-0.941, 0.77), (-0.834, 0.854), (-0.408, 0.99), (-0.356, 0.976),
+              (-0.295, 0.868), (-0.573, 0.807)], bronze, 5)
+        gill([(-0.914, 0.78), (-0.811, 0.852), (-0.43, 0.966), (-0.377, 0.953),
+              (-0.342, 0.879), (-0.58, 0.82)], black, 6)
+        for i, ink in enumerate((silver, bronze)):
+            dz = i * 0.032
+            gill([(-0.721, 0.824 + dz), (-0.542, 0.864 + dz), (-0.429, 0.918 + dz),
+                  (-0.432, 0.895 + dz), (-0.553, 0.847 + dz)], ink, 7)
+        for radius, ink, layer in ((0.082, silver, 8), (0.068, wine, 9), (0.049, silver, 10), (0.032, black, 11)):
+            gill(disc(-0.719, 0.829, radius, radius * 0.755), ink, layer)
+        gill([(-0.863, 0.787), (-0.784, 0.852), (-0.73, 0.878), (-0.773, 0.839)], silver, 8)
+        gill([(-0.431, 0.963), (-0.372, 0.978), (-0.317, 0.887), (-0.379, 0.87)], silver, 8)
+        gill(disc(-0.382, 0.93, 0.021, 0.024, 8), wine, 9)
+
+        # Twin shoulder intakes, stepped winglets and exposed rear pivots.
+        intake = [(-0.376, 0.932), (0.12, 1.162), (0.403, 1.165), (0.437, 0.938), (0.013, 0.864)]
+        duct = side_panel(s, "Shoulder air box", intake, belt_x, 0.251, edge)
+        duct(inset(intake, 0.88), black)
+        duct([(-0.191, 0.949), (0.035, 1.055), (0.121, 0.947), (0.023, 0.909)], iron, 2)
+        mouth = [(0.082, 1.075), (0.259, 1.132), (0.301, 0.992), (0.153, 0.946)]
+        duct(mouth, iron, 3)
+        duct(inset(mouth, 0.85), rubber, 4)
+        rail("Shoulder rib", (s * 0.319, -0.31, 0.975), (s * 0.454, 0.233, 1.168), 0.083, 0.079, black, 0)
+        for y in (0.15, 0.243, 0.336):
+            box("Duct vane", (s * 0.454, y, 1.167), (0.176, 0.055, 0.021), black, 0)
+        rail("Air scoop", (s * 0.259, -0.236, 1.022), (s * 0.303, 0.408, 1.152), 0.099, 0.071, edge, 0.011)
+        fin("Winglet", [(0.012, 0.719), (0.397, 0.882), (0.82, 0.927), (0.931, 0.866),
+                        (0.871, 0.787), (0.887, 0.623), (0.716, 0.731), (0.278, 0.643)],
+            s * 0.631, 0.189, edge, bevel=0.009)
+        fin("Lower flight", [(0.339, 0.611), (0.752, 0.787), (0.82, 0.678), (0.875, 0.511),
+                             (0.691, 0.608), (0.52, 0.584)], s * 0.618, 0.117, black, bevel=0)
+        rail("Wing root", (s * 0.437, 0.352, 0.788), (s * 0.635, 0.785, 0.896), 0.151, 0.146, black, 0)
+        fin("Wing seam", [(0.354, 0.825), (0.824, 0.897), (0.756, 0.827), (0.488, 0.799)],
+            s * 0.726, 0.01, black, bevel=0)
+        lathe("Rear pivot", (s * 0.677, 0.251, 0.753), (s, 0, 0),
+              [(-0.129, 0.118), (0.057, 0.145), (0.101, 0.111), (0.14, 0.109), (0.173, 0.078)], black, 12)
+        cylinder("Pivot nut", (s * 0.863, 0.251, 0.753), 0.058, 0.057, iron, True, 6, 0)
+        cylinder("Hex socket", (s * 0.894, 0.251, 0.753), 0.032, 0.009, rubber, True, 6, 0)
+
+        number = side_panel(s, "Tail nameplate", nameplate, tail_x, 0.108, edge)
+        number(inset(nameplate, 0.936), silver)
+        number(inset(nameplate, 0.889), wine, 2)
+        number(inset(nameplate, 0.782), bronze, 3)
+        number(inset(nameplate, 0.741), wine, 4)
+        lettering(s, 'GAIKI', 0.699, 1.13, 0.354, 0.069, 0.113, tail_x, ivory)
+
+    # Rear of the gear is visible during the garage rotation.
+    box("Motor cover", (0, 0.965, 0.509), (0.596, 0.147, 0.373), black, 0.045)
+    for z in (0.389, 0.456, 0.523, 0.59):
+        box("Cooling louvre", (0, 1.051, z), (0.477, 0.042, 0.028), edge, 0)
+    for x in (-0.185, 0.185):
+        box("Rear reflector", (x, 1.112, 0.801), (0.108, 0.021, 0.039), red, 0)
+
+    # The central spine ends in a tall, vermilion-rimmed arrowhead.
+    keel = [(-0.185, 0.094, 0.966, 1.023, 1.078, 0.056), (0.429, 0.225, 0.936, 1.126, 1.216, 0.174),
+            (1.12, 0.218, 0.943, 1.203, 1.364, 0.158), (1.35, 0.029, 1.145, 1.279, 1.428, 0.019)]
+    loft("Raised tail spine", keel, black, 0.012)
+    fin("Dorsal blade", [(-0.231, 1.059), (0.421, 1.296), (1.107, 1.414), (1.235, 1.358), (0.424, 1.1)],
+        0, 0.051, edge, bevel=0.008)
+    # The two arms of the rim meet on a single plane above the spine.
+    rim = [(0.201, 0.421), (0.232, 0.522), (0.22, 1.145), (0.031, 1.355),
+           (-0.031, 1.355), (-0.22, 1.145), (-0.232, 0.522), (-0.201, 0.421),
+           (-0.158, 0.53), (-0.137, 1.09), (0, 1.232), (0.137, 1.09), (0.158, 0.53)]
+    panel("Swept red trim", [(x, y, 1.066 + 0.219 * y) for x, y in rim], red, 0.087, 0.006)
+    for s in (-1, 1):
+        blade("Tail stiffener", [(s * 0.112, 0.093, 1.121), (s * 0.096, 0.602, 1.286),
+                                 (s * 0.077, 1.065, 1.389), (0, 1.198, 1.406)],
+              [0.035, 0.057, 0.064, 0.027], 0.061, edge)
+    for x, y in ((-0.164, 1.142), (0.164, 1.142), (0, 1.301)):
+        screw = cylinder("Tail fastener", (x, y, 1.155 + 0.219 * y), 0.022, 0.012, silver, False, 8, 0)
+        screw.rotation_euler.x = atan2(0.219, 1)
+
+    finish_painted_model()
+
+
 GEARS = {"lincah": skyfang, "genta": vortex, "nadi": raijin, "phoenix": phoenix, "tyrex": tyrex,
-         "mantis": mantis}
+         "mantis": mantis, "onyx": onyx}
 
 
 def vehicle(name):

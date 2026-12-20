@@ -2,6 +2,7 @@ export const defaults = {
   volume: 0.55,
   reducedMotion: false,
   quality: 'auto',
+  level: 'normal',
 };
 
 const databaseName = 'gear-bentur';

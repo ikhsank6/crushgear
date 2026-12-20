@@ -267,9 +267,9 @@ test('each spirit strikes in its own way', () => {
   assert.ok(Math.abs(speed(strikeVelocity('dragon', caster, victim, true)) - SUMMON.speed * GUARD.scale) < 0.001);
 });
 
-const summonFrames = Math.ceil((SUMMON.rise + SUMMON.strike) / STEP) + 1;
+const summonFrames = Math.ceil((SUMMON.rush + SUMMON.rise + SUMMON.strike) / STEP) + 1;
 
-test('a jurus summons its spirit while the duel holds still, then the spirit strikes', t => {
+test('a jurus opens with a ram, summons its spirit while the duel holds still, then the spirit strikes', t => {
   const events = [];
   const duel = new Duel('genta', 'lincah', (kind, data) => events.push([kind, data]));
   t.after(() => duel.free());
@@ -280,17 +280,24 @@ test('a jurus summons its spirit while the duel holds still, then the spirit str
   run(duel, 1, special);
   assert.equal(events.at(-1)[0], 'jurus');
   assert.equal(duel.view.cutin.side, 'player');
-  assert.equal(duel.view.cutin.phase, 'summon');
+  assert.equal(duel.view.cutin.phase, 'rush', 'the spirit appeared before the gear attacked');
   const before = { ...duel.view.player };
   const clock = duel.view.remaining;
+  const opened = events.length;
+  run(duel, Math.ceil(SUMMON.rush / STEP) + 1);
+  assert.equal(duel.view.cutin.phase, 'summon');
+  const blows = events.slice(opened).filter(([kind]) => kind === 'impact');
+  assert.equal(blows.length, 1, 'the opening ram should land exactly once');
+  assert.equal(blows[0][1].jurus, null);
+  assert.ok(!events.some(([kind]) => kind === 'strike'), 'struck too early');
   run(duel, Math.ceil(SUMMON.rise / STEP) + 1);
   assert.equal(duel.view.cutin.phase, 'strike');
   assert.ok(events.some(([kind]) => kind === 'strike'));
   assert.equal(duel.view.player.x, before.x, 'the caster rammed instead of summoning');
   assert.equal(duel.view.remaining, clock, 'the clock ran during the summon');
-  run(duel, summonFrames - Math.ceil(SUMMON.rise / STEP) - 1);
+  run(duel, summonFrames - Math.ceil(SUMMON.rush / STEP) - Math.ceil(SUMMON.rise / STEP) - 2);
   assert.equal(duel.view.cutin, null);
-  const hit = events.find(([kind]) => kind === 'impact')[1];
+  const hit = events.find(([kind, data]) => kind === 'impact' && data.jurus)[1];
   assert.equal(hit.jurus, 'player');
   assert.ok(duel.rival.body.linvel().x > SUMMON.speed * 0.9, 'victim not launched');
   assert.ok(Math.abs(duel.player.body.linvel().x) < 1, 'caster should hold its ground');

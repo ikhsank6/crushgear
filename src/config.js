@@ -19,6 +19,20 @@ export const EJECT = { speed: 12.5, lateSpeed: 6, window: 0.35 };
 // melayang lebih lama sampai `window`.
 export const PRESSURE = { start: 8, full: 32, knock: 1.8, window: 0.7 };
 export const RIVAL_LAUNCH = [0.25, -0.3, 0.12];
+// Menabrak pembatas cukup kencang (`speed` ke arah dinding) membuat gear berputar penuh selama
+// `seconds`; di atas `hard` putarannya dua kali.
+export const SPIN = { speed: 3.2, hard: 7.5, seconds: 0.85 };
+// Level hanya mengubah sisi CPU. `eager` dan `guard` adalah ambang mendorong dan menahan jurus
+// (makin rendah makin sering), `power` kekuatan hantamannya, `weight` ketahanannya terhadap
+// pentalan, `meter` laju isi jurusnya, dan `reach` jarak ia mulai mendorong. Sedang = permainan biasa.
+export const levels = {
+  easy: { name: 'Mudah', note: 'Lawan jarang mendorong dan hantamannya ringan.',
+    eager: 0.75, reach: 2.4, guard: 0.85, power: 0.9, weight: 0.92, meter: 0.7 },
+  normal: { name: 'Sedang', note: 'Lawan seimbang dengan gearmu.',
+    eager: 0.15, reach: 3.5, guard: 0.35, power: 1, weight: 1, meter: 1 },
+  hard: { name: 'Sulit', note: 'Lawan agresif, kokoh, dan sering menahan jurus.',
+    eager: -0.5, reach: 4.6, guard: -0.4, power: 1.18, weight: 1.18, meter: 1.35 },
+};
 
 // ID aset juga menjadi kunci riwayat duel di IndexedDB, terpisah dari nama tampilan.
 export const gears = {
@@ -51,6 +65,11 @@ export const gears = {
     name: 'Mantis', type: 'Pemotong lincah', jurus: 'Gergaji Kembar', color: '#4fe06b',
     stats: [4, 5, 3], mass: 1.12, speed: 7.15, steering: 3.2, acceleration: 7.3, boost: 5.5,
     halfWidth: 1.27, rear: 1.32, front: 2.17,
+  },
+  onyx: {
+    name: 'Onyx', type: 'Pendobrak berat', jurus: 'Lubang Hitam', color: '#e8ad72',
+    stats: [4, 2, 5], mass: 1.37, speed: 6.8, steering: 2.52, acceleration: 6.7, boost: 6,
+    halfWidth: 1.14, rear: 1.35, front: 2.08,
   },
 };
 

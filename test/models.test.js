@@ -14,8 +14,9 @@ async function glbInfo(path) {
   const names = [];
   const box = new Box3();
   const pods = [];
+  const rollers = [];
   const places = {};
-  const walk = (index, parent) => {
+  const walk = (index, parent, parentName) => {
     const node = json.nodes[index];
     names.push(node.name);
     const local = node.matrix
@@ -33,11 +34,15 @@ async function glbInfo(path) {
       own.union(new Box3(new Vector3(...min), new Vector3(...max)).applyMatrix4(world));
     }
     box.union(own);
-    if (node.name.startsWith('spin_')) pods.push(own.getSize(new Vector3()));
-    for (const child of node.children ?? []) walk(child, world);
+    if (node.name.startsWith('spin_roller_')) {
+      rollers.push({ name: node.name, parentName, size: own.getSize(new Vector3()) });
+    } else if (node.name.startsWith('spin_')) {
+      pods.push(own.getSize(new Vector3()));
+    }
+    for (const child of node.children ?? []) walk(child, world, node.name);
   };
   for (const index of json.scenes[json.scene ?? 0].nodes) walk(index, new Matrix4());
-  return { names, pods, places, min: box.min, max: box.max };
+  return { names, pods, rollers, places, min: box.min, max: box.max };
 }
 
 for (const id of gearIds) {
@@ -60,6 +65,17 @@ for (const id of gearIds) {
   });
 }
 
+test('Onyx carries two smaller rotating rollers on its sliding ram', async () => {
+  const { rollers, places } = await glbInfo(modelPath('onyx'));
+  assert.deepEqual(rollers.map(roller => roller.name).sort(), ['spin_roller_left', 'spin_roller_right']);
+  for (const { name, parentName, size } of rollers) {
+    assert.equal(parentName, 'thrust_ram');
+    assert.ok(Math.abs(size.y - size.z) < 0.03 && size.y > 0.3 && size.y < 0.45);
+    assert.ok(places[name].z > 1.3 && places[name].z < gears.onyx.front);
+  }
+  assert.ok(places.spin_roller_left.x < -0.4 && places.spin_roller_right.x > 0.4);
+});
+
 test('the mantis carries two flat saws that turn around the upright axis', async () => {
   const { names } = await glbInfo(modelPath('mantis'));
   assert.deepEqual(names.filter(name => name.startsWith('saw_')).sort(), ['saw_left', 'saw_right']);
@@ -79,6 +95,7 @@ const weapons = {
   phoenix: ['snap_left', 'snap_right', 'thrust_lance'],
   tyrex: ['snap_left', 'snap_right'],
   mantis: ['snap_left', 'snap_right'],
+  onyx: ['thrust_ram'],
 };
 
 for (const id of gearIds) {
@@ -116,4 +133,14 @@ test('only pod nodes are picked up for spinning', () => {
     model.add(node);
   }
   assert.deepEqual(spinNodes(model).map(node => node.name), ['spin_left', 'spin_right']);
+});
+
+test('the spirit meshes cover every moving part and stay within budget', async () => {
+  const file = await readFile(modelPath('spirits'));
+  const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8'));
+  const groups = new Set(json.nodes.map(node => node.name.split('__')[0]));
+  for (const group of ['knight_body', 'knight_sword', 'knight_shield', 'dragon_head', 'dragon_segment',
+    'bull_head', 'phoenix_wing_inner', 'wolf_jaw', 'mantis_saw', 'onyx_head', 'onyx_jaw', 'onyx_segment',
+    'onyx_claw', 'onyx_tail', 'debris_rock']) assert.ok(groups.has(group), group);
+  assert.ok(file.length < 3 * 1024 * 1024, 'spirits.glb ' + file.length);
 });

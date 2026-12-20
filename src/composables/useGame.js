@@ -1,12 +1,14 @@
 import { nextTick, reactive, shallowRef } from 'vue';
 import { Sound } from '../audio.js';
-import { gears, gearIds, reasonLabels } from '../config.js';
+import { gears, gearIds, levels, reasonLabels } from '../config.js';
 import { enterLandscape } from '../fullscreen.js';
 import { Duel, initPhysics } from '../game.js';
 import { hudSnapshot, sameSnapshot, stepGear } from '../hud.js';
 import { readInput } from '../input.js';
 import { createLoop } from '../loop.js';
 import { prepareOffline } from '../offline.js';
+import { pickOpeningRival } from '../opening.js';
+import { pilots } from '../pilots.js';
 import { Graphics } from '../renderer.js';
 import { createResultSaver } from '../results.js';
 import { clearData, defaults, listMatches, readSettings, saveMatch, saveSettings } from '../storage.js';
@@ -19,6 +21,7 @@ export function useGame(showOpening = false) {
   const state = reactive({
     screen: 'garage',
     opening: showOpening,
+    openingStarted: false,
     openingPass: 0,
     selected: gearIds.includes(requestedGear) ? requestedGear : gearIds[0],
     ready: false,
@@ -27,7 +30,6 @@ export function useGame(showOpening = false) {
     // Naik setiap duel baru dan setiap kembali ke garasi, dipakai tampilan untuk memindah fokus.
     matchSerial: 0,
     garageSerial: 0,
-    focusGear: false,
     loadStatus: { message: 'Menyiapkan arena…', error: false },
     offline: { message: 'Menyiapkan mode offline', ready: false },
     thumbnails: {},
@@ -63,6 +65,22 @@ export function useGame(showOpening = false) {
   let updateReady = false;
   let modelsLoaded = false;
   let thumbsBuilt = false;
+  let openingAudioAt = 0;
+  let openingThemeStarted = false;
+
+  async function playIntroTheme(fromStart = false) {
+    if (!state.opening || openingThemeStarted) return;
+    await sound.preload(['intro_theme', 'intro_clash']);
+    if (!state.opening || openingThemeStarted) return;
+    const offset = fromStart || !openingAudioAt ? 0 : (performance.now() - openingAudioAt) / 1000;
+    if (sound.playOffset('intro_theme', offset, 1)) openingThemeStarted = true;
+  }
+
+  function unlockIntroAudio() {
+    if (!state.opening) return;
+    sound.unlock();
+    playIntroTheme(false);
+  }
 
   function buildThumbnails() {
     if (!modelsLoaded || thumbsBuilt || !graphics) return;
@@ -82,6 +100,7 @@ export function useGame(showOpening = false) {
   function finishOpening() {
     if (!state.opening) return;
     state.opening = false;
+    sound.stop('intro_theme');
     if (slots[state.screen]) slots[state.screen].append(canvas);
     graphics?.garageMode();
     buildThumbnails();
@@ -105,11 +124,17 @@ export function useGame(showOpening = false) {
     if (!state.ready) return;
     sound.unlock();
     sound.play('jurus');
+    const pilot = pilots[state.selected];
+    if (pilot) sound.shout(pilot.callout, pilot.voice);
     graphics.previewJurus(gears[state.selected].color);
   }
 
   function select(id) {
-    if (state.selected !== id && state.ready) graphics.select(id);
+    if (state.selected !== id) {
+      if (state.ready) graphics.select(id);
+      sound.unlock();
+      sound.play('select');
+    }
     state.selected = id;
   }
 
@@ -168,6 +193,7 @@ export function useGame(showOpening = false) {
       playerId: state.pair[0],
       rivalId: state.pair[1],
       outcome: score.outcome,
+      level: state.settings.level,
       playerScore: score.player,
       rivalScore: score.rival,
       rounds: [...rounds],
@@ -202,10 +228,17 @@ export function useGame(showOpening = false) {
         state.flash++;
         slow = 0.55;
       }
-      if (kind === 'finish') finish(matchId);
-      else if (kind === 'impact' && data.jurus) sound.play('burst');
+      if (kind === 'finish') {
+        sound.stopShout();
+        sound.play('finish');
+        finish(matchId);
+      } else if (kind === 'jurus') {
+        sound.play('jurus');
+        const pilot = pilots[data.id];
+        if (pilot) sound.shout(pilot.callout, pilot.voice);
+      } else if (kind === 'impact' && data.jurus) sound.play(data.guarded ? 'guard' : 'burst');
       else sound.play(kind, kind === 'impact' ? 0.5 + data.strength * 0.5 : 1);
-    });
+    }, { level: state.settings.level, seed: Math.floor(Math.random() * 1e6) });
     loop.reset();
     slow = 0;
     introLeft = 1.8;
@@ -222,14 +255,14 @@ export function useGame(showOpening = false) {
     nextTick(() => graphics.updateSize());
   }
 
-  function goGarage(focusGear = false) {
+  function goGarage() {
+    sound.stopShout();
     resetInput();
     duel?.free();
     duel = undefined;
     skipIntro();
     state.paused = false;
     state.screen = 'garage';
-    state.focusGear = focusGear;
     state.garageSerial++;
     slots.garage.append(canvas);
     graphics.garageMode();
@@ -247,12 +280,21 @@ export function useGame(showOpening = false) {
     refreshGarage();
   }
 
+  function setLevel(level) {
+    if (!levels[level]) return;
+    sound.unlock();
+    sound.play('select');
+    storeSettings({ level });
+  }
+
+  // Nilai yang dikirim menimpa pengaturan lama; yang tidak dikirim tetap.
   async function storeSettings(values) {
-    state.settings = values;
+    state.settings = { ...state.settings, ...values };
     applySettings();
     state.settingsStatus = { message: 'Menyimpan pengaturan…', error: false };
     try {
-      await saver.enqueue(() => saveSettings({ ...values }));
+      const snapshot = { ...state.settings };
+      await saver.enqueue(() => saveSettings(snapshot));
       state.settingsStatus = { message: 'Pengaturan tersimpan di browser.', error: false };
     } catch (error) {
       console.warn('Pengaturan belum berhasil disimpan.', error);
@@ -353,7 +395,8 @@ export function useGame(showOpening = false) {
     window.addEventListener('keydown', event => {
       if (state.opening) return;
       // Di layar pilih gear, panah kiri dan kanan mengganti gear.
-      const side = { ArrowLeft: -1, ArrowRight: 1 }[event.code];
+      // Panah di dalam pilihan level tetap milik tombol radionya.
+      const side = event.target.closest?.('.levels') ? 0 : { ArrowLeft: -1, ArrowRight: 1 }[event.code];
       if (state.screen === 'garage' && side && !document.querySelector('dialog[open]')) {
         event.preventDefault();
         select(stepGear(gearIds, state.selected, side));
@@ -401,13 +444,25 @@ export function useGame(showOpening = false) {
     try {
       graphics = new Graphics(canvas);
       applySettings();
+      const openingRival = pickOpeningRival(state.selected);
+      if (state.opening) {
+        sound.unlock();
+        sound.preload(['intro_theme', 'intro_clash']);
+      }
       const startOpening = () => {
-        if (!state.opening || state.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!state.opening || state.settings.reducedMotion) return;
         if (slots.opening) slots.opening.append(canvas);
-        graphics.openingMode(state.selected, () => { state.openingPass++; });
+        openingAudioAt = performance.now();
+        playIntroTheme(true);
+        graphics.openingMode(state.selected, openingRival, () => {
+          state.openingPass++;
+          sound.unlock();
+          sound.play('intro_clash', 1);
+        });
+        state.openingStarted = true;
         loop.start();
       };
-      await Promise.all([graphics.load(state.selected, startOpening), initPhysics()]);
+      await Promise.all([graphics.load([state.selected, openingRival], startOpening), initPhysics()]);
       modelsLoaded = true;
       if (!state.opening) buildThumbnails();
       state.ready = true;
@@ -420,7 +475,7 @@ export function useGame(showOpening = false) {
   }
 
   return {
-    state, gears, saver, pointer, boot, finishOpening, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
-    retryMatch, retryPending, storeSettings, removeData, history,
+    state, gears, saver, pointer, boot, finishOpening, unlockIntroAudio, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
+    retryMatch, retryPending, setLevel, storeSettings, removeData, history,
   };
 }

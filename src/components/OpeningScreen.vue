@@ -2,12 +2,14 @@
 import { inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import arena from '../assets/opening-arena.webp';
 import { OPENING } from '../opening.js';
+import GameLogo from './GameLogo.vue';
 
 const emit = defineEmits(['finish']);
 const game = inject('game', null);
 const stage = ref();
 const slashed = ref(false);
 const duration = OPENING.duration;
+const fallbackDuration = 6500;
 let timer;
 
 const embers = Array.from({ length: 24 }, (_, index) => ({
@@ -30,27 +32,35 @@ function finish() {
   emit('finish');
 }
 
-function onKey(event) {
-  if (event.repeat || (event.key !== 'Enter' && event.key !== 'Escape')) return;
-  event.preventDefault();
-  finish();
+function scheduleFinish(ms) {
+  clearTimeout(timer);
+  timer = setTimeout(finish, ms);
 }
 
 if (game) {
+  watch(() => game.state.openingStarted, started => {
+    if (started) scheduleFinish(duration);
+  });
   watch(() => game.state.openingPass, value => {
     if (value > 0) slashed.value = true;
   });
 }
 
+function unlockAudio() {
+  game?.unlockIntroAudio?.();
+}
+
 onMounted(() => {
   if (game && stage.value) game.attachSlot('opening', stage.value);
-  timer = setTimeout(finish, duration);
-  window.addEventListener('keydown', onKey);
+  window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+  window.addEventListener('keydown', unlockAudio, { once: true, passive: true });
+  scheduleFinish(game && !game.state.openingStarted ? fallbackDuration : duration);
 });
 
 onUnmounted(() => {
   clearTimeout(timer);
-  window.removeEventListener('keydown', onKey);
+  window.removeEventListener('pointerdown', unlockAudio);
+  window.removeEventListener('keydown', unlockAudio);
 });
 </script>
 
@@ -64,14 +74,10 @@ onUnmounted(() => {
       <i v-for="(streak, index) in streaks" :key="index" :style="streak"></i>
     </div>
     <div class="opening-flash" aria-hidden="true"></div>
-    <h1 id="opening-title" class="opening-title">
-      <span>Gear</span>
-      <span>Bentur</span>
-    </h1>
+    <div class="opening-title">
+      <GameLogo id="opening-title" variant="opening" />
+    </div>
     <div ref="stage" class="opening-stage" aria-hidden="true"></div>
-    <button class="opening-skip" type="button" @click="finish">
-      Lewati intro <span aria-hidden="true">→</span>
-    </button>
   </main>
 </template>
 
@@ -167,13 +173,10 @@ onUnmounted(() => {
 .opening-title {
   position: relative;
   z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: visible;
   margin-bottom: clamp(28px, 15vh, 160px);
-  padding: .04em .38em .08em;
-  color: #fff4dc;
-  font: italic 900 clamp(5rem, min(16vw, 24vh), 14rem) / .78 var(--headline);
-  text-align: center;
-  text-transform: uppercase;
-  filter: drop-shadow(0 1px 27px #fe521e52);
 }
 
 .is-slashed .opening-title {
@@ -182,7 +185,7 @@ onUnmounted(() => {
 
 .opening-title::before {
   position: absolute;
-  inset: -6% -8%;
+  inset: -12% -14%;
   z-index: 2;
   pointer-events: none;
   background: linear-gradient(112deg, transparent 36%, #fff5cc99 48%, #ffab3a88 53%, transparent 64%);
@@ -195,82 +198,9 @@ onUnmounted(() => {
   animation: title-sheen .52s ease-out both;
 }
 
-.opening-title span {
-  display: block;
-  text-shadow: 0 .025em #964322, -.032em .074em #290707, -.044em .096em #10070b;
-  animation: title-arrive .65s cubic-bezier(.19, 1, .22, 1) both;
-}
-
-.opening-title span:first-child {
-  --entry: -.46em;
-  margin-right: .68em;
-}
-
-.opening-title span:last-child {
-  --entry: .56em;
-  margin-top: .01em;
-  color: #ffd15a;
-  animation-delay: .18s;
-}
-
-.opening-title::after {
-  display: block;
-  width: 73%;
-  height: clamp(3px, .035em, 8px);
-  margin: .21em auto 0;
-  background: linear-gradient(90deg, transparent, #ff7320 17%, #ffe0a0 50%, #ff7320 83%, transparent);
-  animation: underline-reveal .55s .33s ease-out both;
-  content: "";
-}
-
-.opening-skip {
-  position: absolute;
-  z-index: 3;
-  bottom: max(clamp(16px, 5vh, 48px), env(safe-area-inset-bottom));
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 48px;
-  padding: 8px 19px;
-  overflow: hidden;
-  border: 1px solid #ffb26888;
-  border-radius: 6px;
-  background: #200d0eec;
-  color: #fff2df;
-  font-weight: 700;
-}
-
-.opening-skip span { color: #ffb364; }
-.opening-skip:hover { background: #502619; }
-
-.opening-skip::after {
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background: #ffc66a;
-  transform-origin: left;
-  animation: opening-time var(--opening-duration) linear both;
-  content: "";
-}
-
 @keyframes arena-reveal {
   from { transform: scale(1.09); }
   to { transform: scale(1); }
-}
-
-@keyframes title-arrive {
-  from { opacity: 0; transform: translateX(var(--entry)) scale(1.08); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
-}
-
-@keyframes underline-reveal {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
-@keyframes opening-time {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
 }
 
 @keyframes ember-rise {
@@ -305,13 +235,9 @@ onUnmounted(() => {
   100% { opacity: 0; transform: translateX(160vw) rotate(-8deg); }
 }
 
-@media (orientation: portrait) {
-  .opening-title { font-size: clamp(4.35rem, 25vw, 8rem); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .opening-embers, .opening-stage, .opening-streaks, .opening-flash { display: none; }
-  .opening-arena, .opening-title, .opening-title::before, .opening-title span, .opening-title::after, .opening-skip::after { animation: none; }
+  .opening-embers { display: none; }
+  .opening-arena { animation: none; }
 }
 
 :global(.calm .opening-embers),
