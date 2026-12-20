@@ -8,13 +8,18 @@ import GameIcon from './GameIcon.vue';
 const props = defineProps({
   side: { type: String, default: null },
   id: { type: String, default: null },
+  rivalId: { type: String, default: null },
   phase: { type: String, default: null },
   flash: { type: Number, default: 0 },
   calm: Boolean,
 });
 const gear = computed(() => gears[props.id]);
+const rival = computed(() => gears[props.rivalId]);
 const spirit = computed(() => spirits[props.id]);
 const pilot = computed(() => pilots[props.id]);
+const shoutLine = computed(() => (gear.value
+  ? `Ayo ${gear.value.name}! Kalahkan ${rival.value ? rival.value.name : 'lawanmu'}!`
+  : ''));
 </script>
 
 <template>
@@ -34,7 +39,7 @@ const pilot = computed(() => pilots[props.id]);
           <small>{{ gear.name }}</small>
         </span>
         <div class="cutin-bubble">
-          <span class="cutin-line">{{ pilot.line }}</span>
+          <span class="cutin-line">{{ shoutLine }}</span>
           <strong class="cutin-jurus">{{ gear.jurus }}!</strong>
         </div>
       </div>

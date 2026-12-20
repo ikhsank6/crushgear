@@ -15,7 +15,7 @@ Model Blender mengadaptasi bentuk dan corak dari foto mainan serta tangkapan lay
 | Bagian | Cakupan |
 | --- | --- |
 | Mode | Duel solo 1 lawan 1 melawan AI dengan satu tingkat kesulitan awal. |
-| Kendaraan | Ketujuh gear langsung tersedia. |
+| Kendaraan | Kedelapan gear langsung tersedia. |
 | Arena | Satu ring lonjong berdinding bergaya stadion. Gear memantul di dinding dan bisa terlempar keluar setelah hantaman keras. |
 | Antarmuka | Menu utama, pemilihan kendaraan dengan pratinjau 3D, petunjuk kontrol, layar duel, jeda, hasil, riwayat, dan pengaturan. |
 | Kontrol | Keyboard di desktop dan kontrol sentuh di ponsel. Layar duel di ponsel menggunakan orientasi lanskap. |
@@ -44,6 +44,7 @@ Model Blender mengadaptasi bentuk dan corak dari foto mainan serta tangkapan lay
 | Nama | Gaya bermain | Arahan aset Blender |
 | --- | --- | --- |
 | [Skyfang](docs/skyfang.png) | Paling cepat dan mudah diarahkan, dengan daya dorong lebih rendah. | Kap biru metalik, panel putih CG-01S, sayap samping, sirip bermotif api, satu duri per roda putih, dan pedang perak beralur. |
+| [Black Skyfang](docs/black-skyfang.png) | Hampir secepat Skyfang, dengan dorongan lebih kuat dan kendali sedikit lebih rendah. | Bodi hitam, motif api merah, lensa biru, empat roda hitam berduri dan pedang geser bertepi perak. Tebasan Gerhana memanggil Ksatria Gerhana yang menyilangkan dua pedang untuk melontarkan lawan secara diagonal. |
 | Vortex | Paling berat, dengan akselerasi lebih lambat dan dorongan paling kuat. | Bodi ungu tua, rangka mesin jingga, kanopi sian, sayap belakang tinggi, dan bor perak dengan dua mata bor pendamping. |
 | Raijin | Seimbang untuk pemula. | Bodi hitam dengan rangka kuning, mahkota sabit perak, roda berduri, dan tombak depan. |
 | Phoenix | Melaju cepat dengan daya dorong tinggi, tetapi perlu ruang untuk berbelok. | Bodi biru putih, jambul perak, tiga cakar emas pada tiap roda dan bilah depan berlapis. Jurus Cakar Surya memanggil burung api. |
@@ -89,7 +90,7 @@ Gunakan basis data IndexedDB `gear-bentur` dengan skema awal versi 1.
 
 | ID | Skenario dan hasil yang harus terlihat |
 | --- | --- |
-| AC-01 | Dari kunjungan pertama, pemain bisa memilih satu dari tujuh kendaraan, memulai duel, menyelesaikannya, melihat hasil, dan memulai ulang dari layar hasil. |
+| AC-01 | Dari kunjungan pertama, pemain bisa memilih satu dari delapan kendaraan, memulai duel, menyelesaikannya, melihat hasil, dan memulai ulang dari layar hasil. |
 | AC-02 | Tabrakan mementalkan gear dan mengisi meter jurus, dorongan menguras energi, dan ring-out, batas waktu, serta keluar bersamaan memberi hasil ronde sesuai aturan. Adu skor pertandingan dan hasil seri diverifikasi. |
 | AC-03 | Duel dapat diselesaikan dengan keyboard dan dengan sentuhan. Pemain sentuh bisa menyenggol sambil mendorong dan memicu jurus. Pergantian tab menjeda duel dan input lama terlepas saat permainan dilanjutkan. |
 | AC-04 | Setelah pemuatan ulang halaman, riwayat dan pengaturan tetap tersedia di browser yang sama. Penyimpanan ulang untuk ID yang sama menghasilkan satu entri. Saat hasil ke-31 masuk, riwayat menyisakan 30 hasil terbaru. |
@@ -100,6 +101,6 @@ Gunakan basis data IndexedDB `gear-bentur` dengan skema awal versi 1.
 
 ## 7. Tahapan pengerjaan
 
-1. **Prototipe duel.** Gunakan bentuk sederhana untuk menguji input, kamera, tabrakan, AI, dan aturan ronde. Sesuaikan laju, kendali, dan dorongan sampai ketujuh kendaraan terasa berbeda.
-2. **Konten dan alur permainan.** Buat tujuh kendaraan dan satu arena di Blender, integrasikan GLB serta audio, lalu selesaikan menu, kontrol sentuh, HUD, jeda, dan layar hasil.
+1. **Prototipe duel.** Gunakan bentuk sederhana untuk menguji input, kamera, tabrakan, AI, dan aturan ronde. Sesuaikan laju, kendali, dan dorongan sampai kedelapan kendaraan terasa berbeda.
+2. **Konten dan alur permainan.** Buat delapan kendaraan dan satu arena di Blender, integrasikan GLB serta audio, lalu selesaikan menu, kontrol sentuh, HUD, jeda, dan layar hasil.
 3. **Penyimpanan dan rilis.** Tambahkan IndexedDB, cache offline, dan status kegagalan. Jalankan kriteria penerimaan pada perangkat target sebelum menerbitkan build statis.

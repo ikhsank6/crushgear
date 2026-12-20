@@ -88,6 +88,10 @@ watch(() => [state.garageSerial, state.settingsStatus], loadRecord);
         <span v-else>Belum ada duel</span>
       </p>
       <p id="offline-status" class="chip offline-status" :class="{ ready: state.offline.ready }" role="status"><i aria-hidden="true"></i><span>{{ state.offline.message }}</span></p>
+      <button type="button" class="chip music-toggle" :aria-pressed="!state.musicMuted" @click="game.toggleMusic()">
+        <span aria-hidden="true">{{ state.musicMuted ? '🔇' : '♪' }}</span>
+        <span>{{ state.musicMuted ? 'Musik mati' : (state.musicPlaying ? 'Musik aktif' : 'Putar musik') }}</span>
+      </button>
     </header>
 
     <section class="wheel" aria-labelledby="garage-title">
@@ -111,7 +115,7 @@ watch(() => [state.garageSerial, state.settingsStatus], loadRecord);
         <!-- Kunci per gear supaya teksnya meluncur masuk lagi setiap ganti gear. -->
         <div :key="state.selected" class="hero-in">
           <p class="gear-type">{{ gear.type }}</p>
-          <h2 class="gear-name">{{ gear.name }}</h2>
+          <h2 class="gear-name" :class="{ 'long-name': gear.name.length > 10 }">{{ gear.name }}</h2>
           <p class="element"><GameIcon :name="spirit.kind" />{{ spirit.element }}</p>
           <p class="gear-story"><strong>{{ gear.jurus }}.</strong> {{ spirit.name }}. {{ spirit.effect }}</p>
         </div>

@@ -8,7 +8,6 @@ import { readInput } from '../input.js';
 import { createLoop } from '../loop.js';
 import { prepareOffline } from '../offline.js';
 import { pickOpeningRival } from '../opening.js';
-import { pilots } from '../pilots.js';
 import { Graphics } from '../renderer.js';
 import { createResultSaver } from '../results.js';
 import { clearData, defaults, listMatches, readSettings, saveMatch, saveSettings } from '../storage.js';
@@ -23,6 +22,8 @@ export function useGame(showOpening = false) {
     opening: showOpening,
     openingStarted: false,
     openingPass: 0,
+    musicMuted: false,
+    musicPlaying: false,
     selected: gearIds.includes(requestedGear) ? requestedGear : gearIds[0],
     ready: false,
     paused: false,
@@ -67,6 +68,7 @@ export function useGame(showOpening = false) {
   let thumbsBuilt = false;
   let openingAudioAt = 0;
   let openingThemeStarted = false;
+  let prevPlayerPos = null;
 
   async function playIntroTheme(fromStart = false) {
     if (!state.opening || openingThemeStarted) return;
@@ -97,6 +99,24 @@ export function useGame(showOpening = false) {
     location.reload();
   }
 
+  async function ensureHomeBgm() {
+    if (state.opening || state.screen !== 'garage' || state.musicMuted) return;
+    await sound.preload(['home_bgm']);
+    if (state.opening || state.screen !== 'garage' || state.musicMuted) return;
+    if (sound.playLoop('home_bgm', 1)) state.musicPlaying = true;
+  }
+
+  function toggleMusic() {
+    state.musicMuted = !state.musicMuted;
+    if (state.musicMuted) {
+      sound.stopLoop('home_bgm');
+      state.musicPlaying = false;
+      return;
+    }
+    sound.unlock();
+    ensureHomeBgm();
+  }
+
   function finishOpening() {
     if (!state.opening) return;
     state.opening = false;
@@ -105,6 +125,7 @@ export function useGame(showOpening = false) {
     graphics?.garageMode();
     buildThumbnails();
     refreshGarage();
+    ensureHomeBgm();
   }
 
   function attachSlot(name, element) {
@@ -124,8 +145,7 @@ export function useGame(showOpening = false) {
     if (!state.ready) return;
     sound.unlock();
     sound.play('jurus');
-    const pilot = pilots[state.selected];
-    if (pilot) sound.shout(pilot.callout, pilot.voice);
+    sound.shout(state.selected);
     graphics.previewJurus(gears[state.selected].color);
   }
 
@@ -134,6 +154,7 @@ export function useGame(showOpening = false) {
       if (state.ready) graphics.select(id);
       sound.unlock();
       sound.play('select');
+      ensureHomeBgm();
     }
     state.selected = id;
   }
@@ -145,6 +166,7 @@ export function useGame(showOpening = false) {
 
   function applySettings() {
     sound.volume = state.settings.volume;
+    sound.syncVolume();
     document.documentElement.classList.toggle('calm', state.settings.reducedMotion);
     graphics?.settings(state.settings);
     if (state.opening && state.settings.reducedMotion && graphics?.mode === 'opening') graphics.garageMode();
@@ -167,6 +189,7 @@ export function useGame(showOpening = false) {
   function setPause(value) {
     if (!duel || duel.phase === 'finished' || (!value && portraitTouch.matches)) return;
     state.paused = value;
+    if (value) sound.stopArenaLoops();
     resetInput();
   }
 
@@ -216,7 +239,10 @@ export function useGame(showOpening = false) {
       state.pair = [state.selected, opponents[Math.floor(Math.random() * opponents.length)]];
     }
 
+    sound.stopLoop('home_bgm');
+    state.musicPlaying = false;
     sound.unlock();
+    sound.preloadMatch(...state.pair);
     resetInput();
     duel?.free();
     const [player, rival] = state.pair;
@@ -230,12 +256,16 @@ export function useGame(showOpening = false) {
       }
       if (kind === 'finish') {
         sound.stopShout();
+        sound.stopArenaLoops();
         sound.play('finish');
         finish(matchId);
+      } else if (kind === 'go') {
+        sound.play('go');
+        sound.play('gear_launch', 0.95);
       } else if (kind === 'jurus') {
         sound.play('jurus');
-        const pilot = pilots[data.id];
-        if (pilot) sound.shout(pilot.callout, pilot.voice);
+        const target = data.id === player ? rival : player;
+        sound.shout(data.id, target);
       } else if (kind === 'impact' && data.jurus) sound.play(data.guarded ? 'guard' : 'burst');
       else sound.play(kind, kind === 'impact' ? 0.5 + data.strength * 0.5 : 1);
     }, { level: state.settings.level, seed: Math.floor(Math.random() * 1e6) });
@@ -257,6 +287,8 @@ export function useGame(showOpening = false) {
 
   function goGarage() {
     sound.stopShout();
+    sound.stopArenaLoops();
+    prevPlayerPos = null;
     resetInput();
     duel?.free();
     duel = undefined;
@@ -268,6 +300,7 @@ export function useGame(showOpening = false) {
     graphics.garageMode();
     graphics.select(state.selected);
     nextTick(() => graphics.updateSize());
+    ensureHomeBgm();
     refreshGarage();
   }
 
@@ -284,6 +317,7 @@ export function useGame(showOpening = false) {
     if (!levels[level]) return;
     sound.unlock();
     sound.play('select');
+    ensureHomeBgm();
     storeSettings({ level });
   }
 
@@ -343,6 +377,25 @@ export function useGame(showOpening = false) {
     }
     if (step) duel.tick(step, readInput(keys, touch));
     const view = duel.view;
+    const liveArena = !state.paused && !state.intro && view.phase === 'live' && !view.cutin;
+    if (liveArena) {
+      const p = view.player;
+      const r = view.rival;
+      const dist = Math.hypot(p.x - r.x, p.z - r.z);
+      const speed = prevPlayerPos && step > 0
+        ? Math.hypot(p.x - prevPlayerPos.x, p.z - prevPlayerPos.z) / step
+        : (p.boostTime > 0 ? 8.5 : 5.8);
+      prevPlayerPos = { x: p.x, z: p.z };
+      sound.updateArenaLoops({
+        active: true,
+        speed,
+        boost: p.boostTime > 0 || r.boostTime > 0,
+        grinding: dist < 3.9 && p.fall === 0 && r.fall === 0,
+      });
+    } else {
+      prevPlayerPos = null;
+      sound.updateArenaLoops({ active: false });
+    }
     const snapshot = hudSnapshot(view);
     if (!sameSnapshot(state.hud, snapshot)) state.hud = snapshot;
     graphics.render(step, view);
@@ -420,6 +473,12 @@ export function useGame(showOpening = false) {
       if (activeGame()) setPause(true);
       else resetInput();
     });
+    window.addEventListener('pointerdown', () => {
+      if (!state.opening && state.screen === 'garage') {
+        sound.unlock();
+        ensureHomeBgm();
+      }
+    }, { passive: true });
     portraitTouch.addEventListener('change', orientation);
   }
 
@@ -464,7 +523,10 @@ export function useGame(showOpening = false) {
       };
       await Promise.all([graphics.load([state.selected, openingRival], startOpening), initPhysics()]);
       modelsLoaded = true;
-      if (!state.opening) buildThumbnails();
+      if (!state.opening) {
+        buildThumbnails();
+        ensureHomeBgm();
+      }
       state.ready = true;
       state.loadStatus = { message: '', error: false };
       loop.start();
@@ -475,7 +537,7 @@ export function useGame(showOpening = false) {
   }
 
   return {
-    state, gears, saver, pointer, boot, finishOpening, unlockIntroAudio, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
+    state, gears, saver, pointer, boot, finishOpening, unlockIntroAudio, toggleMusic, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
     retryMatch, retryPending, setLevel, storeSettings, removeData, history,
   };
 }

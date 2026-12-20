@@ -35,6 +35,20 @@ test('Skyfang calls a knight who carries a sword and a shield', () => {
   assert.ok(raised - world(tip).y > 3, 'sword drop ' + (raised - world(tip).y));
 });
 
+test('Black Skyfang calls a knight with two swords that cross at the strike', () => {
+  const id = 'black-skyfang';
+  const summon = new Spirits(new Scene());
+  summon.summon(spirits[id].kind, gears[id].color, { x: 0, z: 0 }, { x: 0, z: 6 });
+  const { offhand, sword } = summon.knight;
+  const tip = blade => blade.getObjectByName('sword-tip').getWorldPosition(new Vector3());
+  summon.pose(SUMMON.rise);
+  assert.ok(tip(offhand).x < 0 && tip(sword).x > 0);
+  summon.pose(total);
+  assert.ok(tip(offhand).x > 0 && tip(sword).x < 0);
+  assert.equal(summon.impact.getObjectByName('slash').children.length, 2);
+  summon.clear();
+});
+
 test('Vortex calls a dragon that coils up and dives onto the rival', () => {
   assert.equal(spirits.genta.kind, 'dragon');
   assert.match(spirits.genta.name, /^Naga/);

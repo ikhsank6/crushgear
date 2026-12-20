@@ -15,6 +15,13 @@ export const pilots = {
     portrait: lincah,
     voice: { pitch: 1.25, rate: 1.18, female: false },
   },
+  'black-skyfang': {
+    name: 'Sora',
+    line: 'Black Skyfang, belah kegelapan!',
+    callout: 'Tebasan Gerhana!',
+    portrait: lincah,
+    voice: { pitch: 1.04, rate: 1.12, female: false },
+  },
   genta: {
     name: 'Genta',
     line: 'Tak bisa lolos. Naga Pusaran!',

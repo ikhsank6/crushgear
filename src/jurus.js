@@ -10,6 +10,7 @@ export const GUARD = { cost: 38, scale: 0.55, window: 0.12 };
 
 export const spirits = {
   lincah: { kind: 'sword', name: 'Ksatria Angin', element: 'Angin', effect: 'Menahan dengan perisai, lalu pedangnya menebas lawan ke samping.' },
+  'black-skyfang': { kind: 'eclipse', name: 'Ksatria Gerhana', element: 'Bayangan', effect: 'Tebasan silang dua pedang melontarkan lawan secara diagonal.' },
   genta: { kind: 'dragon', name: 'Naga Bumi', element: 'Tanah', effect: 'Melilit naik, menerkam, lalu melontarkan lawan menjauh.' },
   nadi: { kind: 'thunder', name: 'Banteng Petir', element: 'Petir', effect: 'Menyeruduk di tengah badai petir dan melempar lawan ke arah dinding.' },
   phoenix: { kind: 'phoenix', name: 'Burung Phoenix', element: 'Api', effect: 'Menukik dan menyapu lawan serong ke arah dinding.' },
@@ -52,6 +53,11 @@ export function strikeVelocity(kind, caster, victim, guarded) {
     // Menyamping dari garis serang, memilih sisi yang lebih dekat ke dinding.
     const turn = -awayZ * wallX + awayX * wallZ < 0 ? -1 : 1;
     [x, z] = unit(-awayZ * turn + wallX * 0.6, awayX * turn + wallZ * 0.6);
+  }
+  if (kind === 'eclipse') {
+    // Tebasan silang menyerong 45 derajat ke sisi dinding yang lebih dekat.
+    const turn = awayX * wallZ - awayZ * wallX < 0 ? -1 : 1;
+    [x, z] = unit(awayX - turn * awayZ, awayZ + turn * awayX);
   }
   const speed = SUMMON.speed * (guarded ? GUARD.scale : 1);
   return { x: x * speed, z: z * speed };

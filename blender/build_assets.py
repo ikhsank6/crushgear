@@ -38,7 +38,7 @@ def finish(obj, name, surface, bevel=0):
     if bevel:
         modifier = obj.modifiers.new("Rounded edges", "BEVEL")
         modifier.width = bevel
-        modifier.segments = 2
+        modifier.segments = bpy.context.scene.get("edge_segments", 2)
         bpy.context.view_layer.objects.active = obj
         bpy.ops.object.modifier_apply(modifier=modifier.name)
         normals = obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
@@ -531,37 +531,78 @@ def finish_painted_model():
                 obj.data.uv_layers.remove(layer)
 
 
-def skyfang():
-    blue = material("Cobalt metallic ABS", "#0f399d", 0.45, 0.272, 0.31)
-    azure = material("Sapphire enamel", "#0d50bd", 0.47, 0.237, 0.35)
-    navy = material("Midnight blue trim", "#0b1752", 0.28, 0.315, 0.15)
+def skyfang(black=False):
+    if black:
+        # Crisp, single-facet mould lines on the dark edition. Both variants use the same hardpoints.
+        bpy.context.scene["edge_segments"] = 1
+        shell = material("Obsidian lacquer", "#16171f", 0.47, 0.27, 0.3)
+        canopy = material("Smoked crystal", "#292733", 0.54, 0.204, 0.36)
+        trim = material("Carbon trim", "#090a11", 0.32, 0.35)
+        roller = material("Black chrome rollers", "#171821", 0.52, 0.28, 0.16)
+        mask = material("Satin graphite", "#34333f", 0.43, 0.38)
+        wing_ink = material("Matte wing insert", "#1f2029", 0.09, 0.65)
+    else:
+        shell = material("Cobalt metallic ABS", "#0f399d", 0.45, 0.272, 0.31)
+        canopy = material("Sapphire enamel", "#0d50bd", 0.47, 0.237, 0.35)
+        trim = material("Midnight blue trim", "#0b1752", 0.28, 0.315, 0.15)
+        wing_ink = canopy
     frame = material("Graphite frame", "#161822", 0.21, 0.36)
     white = material("Pearl white", "#f6f4ed", 0.26, 0.34, 0.22)
-    ivory = material("Ivory rollers", "#d3d3d0", 0.58, 0.314, 0.18)
+    if not black:
+        mask = white
+        roller = material("Ivory rollers", "#d3d3d0", 0.58, 0.314, 0.18)
     steel = material("Pewter", "#a4aab0", 0.68, 0.32)
     silver = material("Honed silver", "#cbced1", 0.77, 0.29, 0.16)
     gunmetal = material("Tempered steel", "#525563", 0.65, 0.34)
     gold = material("Antique brass", "#886522", 0.74, 0.308)
     ruby = material("Garnet", "#990c1b", 0.36, 0.37, 0.13)
-    red = material("Vermilion", "#d82b16", 0.23, 0.33)
-    flame = material("Fire enamel", "#ffffff", 0.19, 0.335)
-    colors = flame.node_tree.nodes.new("ShaderNodeVertexColor")
-    colors.layer_name = "Flame"
-    flame.node_tree.links.new(colors.outputs["Color"],
-                              flame.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
-    jewel = material("Sea glass", "#329eae", 0.38, 0.175, 0.37)
-    chassis('lance', 0.779, (-0.563, 0.637), (ivory, silver, gunmetal), frame, steel)
+    if black:
+        jewel = glow("Ice blue lens", "#008fc4", 0.53)
+        red = material("Crimson transfer", "#b51620", 0.24, 0.316)
+    else:
+        red = material("Vermilion", "#d82b16", 0.23, 0.33)
+        flame = material("Fire enamel", "#ffffff", 0.19, 0.335)
+        colors = flame.node_tree.nodes.new("ShaderNodeVertexColor")
+        colors.layer_name = "Flame"
+        flame.node_tree.links.new(colors.outputs["Color"],
+                                  flame.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+        jewel = material("Sea glass", "#329eae", 0.38, 0.175, 0.37)
+    chassis('lance', 0.779, (-0.563, 0.637), (roller, mask if black else silver, trim if black else gunmetal),
+            frame, gunmetal if black else steel)
 
     # The sword, lower spine and engraved plates all move on one slide.
     box("Slide housing", (0, -1.012, 0.277), (0.711, 0.38, 0.244), frame, 0.036)
     spine = [(-2.305, 0.017, 0.125, 0.146, 0.158, 0.011), (-2.047, 0.121, 0.105, 0.156, 0.178, 0.095),
              (-1.701, 0.142, 0.105, 0.164, 0.18, 0.125), (-0.916, 0.127, 0.128, 0.18, 0.211, 0.102)]
-    sword = [loft("Sword backbone", spine, gunmetal, 0.009)]
+    sword = [loft("Sword backbone", spine, trim if black else gunmetal, 0.009)]
     blade_outline = [(-2.348, 0.009, 0.153, 0.166, 0.176, 0.005), (-2.078, 0.123, 0.146, 0.173, 0.211, 0.079),
                      (-1.802, 0.148, 0.15, 0.183, 0.229, 0.117), (-1.647, 0.208, 0.15, 0.191, 0.239, 0.151),
                      (-1.571, 0.143, 0.164, 0.206, 0.244, 0.104), (-0.968, 0.143, 0.182, 0.245, 0.283, 0.107)]
-    sword.append(loft("Honed sword", blade_outline, silver, 0.006))
+    if black:
+        # A narrow black sword with two exposed steel grinds and a recessed central fuller.
+        blade_outline = [(-2.398, 0.008, 0.121, 0.158, 0.172, 0.004),
+                         (-2.091, 0.119, 0.108, 0.176, 0.219, 0.071),
+                         (-1.771, 0.126, 0.119, 0.194, 0.239, 0.086),
+                         (-1.658, 0.158, 0.121, 0.201, 0.247, 0.101),
+                         (-1.534, 0.121, 0.134, 0.207, 0.252, 0.087),
+                         (-0.968, 0.126, 0.175, 0.244, 0.283, 0.096)]
+    sword.append(loft("Honed sword", blade_outline, shell if black else silver, 0.006))
     for s in (-1, 1):
+        if black:
+            def bevel_line(section, fraction):
+                y, w, _, edge, ridge, flat = section
+                return (s * (w + (flat - w) * fraction), y, edge + (ridge - edge) * fraction + 0.002)
+
+            for start, end in zip(blade_outline, blade_outline[1:]):
+                sword.append(marking("Hollow grind", [bevel_line(start, 0.22), bevel_line(end, 0.22),
+                                      bevel_line(end, 0.81), bevel_line(start, 0.81)], steel))
+            for stroke in [[(0.004, -2.326), (0.045, -2.091), (0.023, -2.091)],
+                           [(0.023, -2.091), (0.045, -2.091), (0.054, -1.797), (0.03, -1.847)],
+                           [(0.0, -1.823), (0.075, -1.687), (0.063, -1.681), (0.0, -1.776)],
+                           [(0.029, -1.587), (0.067, -1.553), (0.065, -1.106), (0.041, -1.118)]]:
+                sword.append(marking("Blade channel", [(s * x, y, top_z(blade_outline, y) + 0.004)
+                                                       for x, y in stroke], gunmetal))
+            continue
         for mark, color, lift in (
             ([(0.017, -2.209), (0.093, -1.889), (0.105, -1.709), (0.065, -1.765)], steel, 0.003),
             ([(0.013, -2.147), (0.044, -2.013), (0.084, -1.81), (0.021, -1.865)], white, 0.006),
@@ -573,22 +614,34 @@ def skyfang():
                                                       for x, y in mark], color))
         sword.append(rail("Blade rib", (s * 0.043, -1.54, 0.249), (s * 0.043, -1.045, 0.28),
                            0.023, 0.018, steel, 0.004))
-    for size, paint, height in ((0.046, gunmetal, 0.007), (0.03, silver, 0.011)):
+    for size, paint, height in ((0.046, gunmetal, 0.007), (0.03, trim if black else silver, 0.011)):
         sword.append(marking("Blade stamp", [(x, y, top_z(blade_outline, y) + height) for x, y in
                                                disc(0, -1.616, size, size * 1.24, 4)], paint))
     join_as("thrust_sword", sword)
 
-    # Curved red guards on cast hinges, tilted to expose their inner brass faces.
+    # Curved guards on cast hinges.
     def shield_x(y, z):
         return 0.518 + 0.119 * (y + 1.31) - 0.39 * (z - 0.24)
 
     guard = [(-1.041, 0.209), (-1.06, 0.351), (-1.146, 0.468), (-1.216, 0.499),
              (-1.359, 0.449), (-1.521, 0.365), (-1.677, 0.24), (-1.782, 0.113),
              (-1.611, 0.085), (-1.428, 0.089), (-1.229, 0.124), (-1.103, 0.158)]
+    if black:
+        guard = [(-1.04, 0.179), (-1.074, 0.367), (-1.177, 0.469), (-1.331, 0.434),
+                 (-1.545, 0.314), (-1.797, 0.092), (-1.598, 0.086), (-1.297, 0.115)]
     for s in (-1, 1):
         cylinder("Guard hinge", (s * 0.196, -1.173, 0.309), 0.163, 0.112, gold, vertices=24, bevel=0.016)
         cylinder("Hinge boss", (s * 0.196, -1.173, 0.378), 0.109, 0.056, gold, vertices=12, bevel=0.006)
         rail("Guard fork", (s * 0.178, -1.129, 0.31), (s * 0.443, -1.225, 0.304), 0.119, 0.119, gold, 0.014)
+        if black:
+            cover = side_panel(s, "Black cheek", guard, shield_x, 0.079, shell, 0.015)
+            cover(inset(guard, 0.865), gunmetal)
+            cover(inset(guard, 0.816), trim, 2)
+            cover([(-1.105, 0.245), (-1.193, 0.412), (-1.33, 0.378), (-1.516, 0.284),
+                   (-1.704, 0.133), (-1.435, 0.178)], silver, 3)
+            cover([(-1.317, 0.395), (-1.354, 0.368), (-1.419, 0.166), (-1.391, 0.171)], mask, 4)
+            cover([(-1.116, 0.226), (-1.364, 0.17), (-1.312, 0.216)], ruby, 5)
+            continue
         cover = side_panel(s, "Silver cheek", guard, shield_x, 0.087, silver, 0.018)
         cover(inset(guard, 0.863), gunmetal)
         cover(inset(guard, 0.811), gold, 2)
@@ -597,8 +650,8 @@ def skyfang():
                (-1.636, 0.188), (-1.417, 0.237)], red, 4)
         cover([(-1.23, 0.422), (-1.382, 0.362), (-1.55, 0.264), (-1.371, 0.35)], silver, 5)
         cover([(-1.172, 0.322), (-1.324, 0.256), (-1.571, 0.208), (-1.381, 0.226),
-               (-1.345, 0.143), (-1.347, 0.22), (-1.194, 0.28)], navy, 5)
-        cover([(-1.312, 0.401), (-1.343, 0.247), (-1.382, 0.228)], navy, 5)
+               (-1.345, 0.143), (-1.347, 0.22), (-1.194, 0.28)], trim, 5)
+        cover([(-1.312, 0.401), (-1.343, 0.247), (-1.382, 0.228)], trim, 5)
         for k, (radius, ink) in enumerate(((0.048, frame), (0.034, steel), (0.026, jewel))):
             cover(disc(-1.356, 0.247, radius, radius), ink, 6 + k)
         cover(disc(-1.363, 0.257, 0.008, 0.008), white, 9)
@@ -621,26 +674,30 @@ def skyfang():
             (-0.315, 0.315, 0.561, 0.89, 0.965, 0.271),
             (-0.035, 0.338, 0.556, 0.981, 1.022, 0.253),
             (0.14, 0.367, 0.512, 0.924, 0.992, 0.219)]
-    loft("Pearl nose fairing", cowl, white, 0.014)
+    loft("Graphite nose fairing" if black else "Pearl nose fairing", cowl, mask, 0.014)
     chin = [(y + 0.016, w * 0.967, lo - 0.035, lo, lo + 0.051, hi * 0.92)
             for y, w, lo, mid, top, hi in cowl]
-    loft("Recessed lower fairing", chin, navy, 0.011)
+    loft("Recessed lower fairing", chin, trim, 0.011)
 
     def print_nose(name, points, ink, lift=0.006):
         return marking(name, [(x, y, crown_z(y) + lift) for x, y in points], ink)
 
     brow = [(0, -1.353), (0.099, -1.15), (0.143, -0.975), (0, -0.934),
             (-0.143, -0.975), (-0.099, -1.15)]
-    for i, paint in enumerate((gunmetal, silver, navy)):
+    for i, paint in enumerate((silver, trim, red) if black else (gunmetal, silver, trim)):
         print_nose("Beak outline", inset(brow, 1 - i * 0.064), paint, 0.006 + i * 0.003)
     # The jewel follows the nose plane, including the bevel on its bezel.
     normal = Vector((0, -0.465, 1)).normalized()
     origin = (0, -1.155, crown_z(-1.155))
     lathe("Lens socket", origin, normal, [(0.008, 0.064), (0.019, 0.064), (0.025, 0.054)], frame)
     lathe("Lens rim", origin, normal, [(0.022, 0.055), (0.029, 0.053), (0.029, 0.044)], steel)
-    lathe("Crimson beacon", origin, normal, [(0.027, 0.045), (0.038, 0.039), (0.046, 0.023)], red)
+    lathe("Ice beacon" if black else "Crimson beacon", origin, normal,
+          [(0.027, 0.045), (0.038, 0.039), (0.046, 0.023)], jewel if black else red)
+    if black:
+        print_nose("Crown dart", [(0, -1.078), (-0.145, -0.95), (0, -0.884), (0.145, -0.95)], trim, 0.015)
+        print_nose("Arrow edge", [(0, -1.046), (-0.108, -0.953), (0, -1.033), (0.108, -0.953)], steel, 0.017)
 
-    # A high blue canopy with a narrow centre crease and white lightning on each shoulder.
+    # Raised canopy with separate transfers conforming to its facets.
     visor = [(-0.934, 0.012, 0.725, 0.744, 0.762, 0.006),
              (-0.746, 0.153, 0.807, 0.851, 0.909, 0.029),
              (-0.515, 0.243, 0.9, 0.957, 1.05, 0.062),
@@ -648,7 +705,9 @@ def skyfang():
              (-0.127, 0.306, 0.967, 1.066, 1.176, 0.094),
              (0.035, 0.296, 0.968, 1.068, 1.169, 0.083),
              (0.173, 0.205, 0.954, 1.018, 1.079, 0.049)]
-    loft("Blue cockpit", visor, azure, 0.022)
+    if black:
+        visor = [(y, w, base, edge, top, flat * 0.44) for y, w, base, edge, top, flat in visor]
+    loft("Smoked cockpit" if black else "Blue cockpit", visor, canopy, 0.022)
     for s in (-1, 1):
         def shoulder(index, t):
             y, width, _, z, top, flat = visor[index]
@@ -657,44 +716,53 @@ def skyfang():
         # Break the feather graphic at the same stations as the canopy.
         flashes = [(0.79, 0.82), (0.56, 0.86), (0.53, 0.85), (0.23, 0.77),
                    (0.035, 0.46), (0.808, 0.837)]
+        if black:
+            flashes = [(0.96, 0.98), (0.61, 0.81), (0.72, 0.89), (0.57, 0.91),
+                       (0.174, 0.74), (0.73, 0.756)]
+            marking("Cockpit dart", [shoulder(2, 0.61), shoulder(2, 0.795), shoulder(3, 0.385)], red)
+            marking("Visor glint", [shoulder(1, 0.03), shoulder(2, 0.21), shoulder(2, 0.265)], steel)
         for k in range(1, len(visor) - 1):
             left, right = flashes[k - 1]
             next_left, next_right = flashes[k]
-            marking("Pearl lightning", [shoulder(k, left), shoulder(k, right),
-                                        shoulder(k + 1, next_right), shoulder(k + 1, next_left)], white)
+            marking("Crimson lightning" if black else "Pearl lightning", [shoulder(k, left), shoulder(k, right),
+                                        shoulder(k + 1, next_right), shoulder(k + 1, next_left)], red if black else white)
         tip = Vector(shoulder(2, 0.27)).lerp(Vector(shoulder(1, 0.27)), 0.105)
-        marking("Visor slit", [shoulder(2, 0.018), shoulder(2, 0.335), tip], navy)
+        marking("Visor slit", [shoulder(2, 0.018), shoulder(2, 0.335), tip], trim)
         print_nose("Beak pinstripe", [(s * x, y) for x, y in
                    [(0.06, -1.265), (0.164, -0.96), (0.096, -0.918), (0.152, -0.96)]],
-                   gunmetal, 0.005)
+                   red if black else gunmetal, 0.005)
 
-        # Cut-out side armour surrounds a deep blue air duct.
+        # Cut-out side armour surrounds a recessed air duct.
         vent = [(-0.979, 0.502), (-0.657, 0.646), (-0.431, 0.738), (-0.379, 0.565),
                 (-0.737, 0.457)]
-        inlet = side_panel(s, "Side intake", vent, lambda y, z: mask_x(y, z) - 0.049, 0.097, navy)
+        inlet = side_panel(s, "Side intake", vent, lambda y, z: mask_x(y, z) - 0.049, 0.097, trim)
         inlet(inset(vent, 0.863), frame)
-        inlet([(-0.882, 0.509), (-0.539, 0.622), (-0.553, 0.59), (-0.745, 0.504)], blue, 2)
+        inlet([(-0.882, 0.509), (-0.539, 0.622), (-0.553, 0.59), (-0.745, 0.504)], shell, 2)
         armour = [(-1.242, 0.511), (-1.008, 0.486), (-0.853, 0.588), (-0.493, 0.708),
                   (-0.58, 0.58), (-0.784, 0.499), (-0.752, 0.43), (-0.411, 0.521),
                   (-0.046, 0.801), (0.054, 1.017), (0.028, 1.066), (-0.719, 0.763), (-1.078, 0.607)]
-        cheek = side_panel(s, "Pearl side mask", armour, mask_x, 0.049, navy, 0.008)
+        cheek = side_panel(s, "Carbon side mask" if black else "Pearl side mask", armour, mask_x, 0.049, trim, 0.008)
         # Inset along the winding contour to preserve the concave vent.
         enamel = [(-1.183, 0.523), (-1.003, 0.505), (-0.846, 0.603), (-0.463, 0.733),
                   (-0.575, 0.57), (-0.765, 0.492), (-0.743, 0.45), (-0.413, 0.54),
                   (-0.059, 0.812), (0.039, 1.018), (0.023, 1.046), (-0.718, 0.749), (-1.072, 0.593)]
-        cheek(enamel, white)
+        if black:
+            cheek(enamel, steel)
+            cheek(inset(enamel, 0.978), mask, 2)
+        else:
+            cheek(enamel, white)
         cheek([(-0.762, 0.64), (-0.136, 0.877), (0.012, 1.01),
-               (-0.14, 0.888), (-0.718, 0.664)], gunmetal, 2)
-        lettering(s, "CG-01S", -0.319, 0.861, 0.337, 0.059, 0.4, mask_x, frame, 0.008)
+               (-0.14, 0.888), (-0.718, 0.664)], gunmetal, 3 if black else 2)
+        lettering(s, "CG-01S", -0.319, 0.861, 0.337, 0.059, 0.4, mask_x, red if black else frame, 0.008)
         for y, z in [(-0.727, 0.483), (-0.552, 0.534), (-0.421, 0.573), (-0.074, 0.95)]:
             cheek(disc(y, z, 0.01, 0.01, 10), gunmetal, 4)
-        cheek([(-1.17, 0.525), (-0.995, 0.624), (-0.909, 0.659), (-1.065, 0.52)], navy, 3)
-        cheek([(-1.027, 0.515), (-0.866, 0.681), (-0.763, 0.724), (-0.949, 0.546)], navy, 3)
+        cheek([(-1.17, 0.525), (-0.995, 0.624), (-0.909, 0.659), (-1.065, 0.52)], red if black else trim, 3)
+        cheek([(-1.027, 0.515), (-0.866, 0.681), (-0.763, 0.724), (-0.949, 0.546)], red if black else trim, 3)
         # Small swept canards cross the body diagonally above the front wheels.
         fin("Wing socket", [(-0.471, 0.536), (-0.34, 0.665), (0.102, 0.841), (0.829, 0.726),
-                            (0.809, 0.538), (-0.012, 0.484)], s * 0.414, 0.085, navy, s * 0.047)
+                            (0.809, 0.538), (-0.012, 0.484)], s * 0.414, 0.085, trim, s * 0.047)
         rail("Wing spar", (s * 0.391, -0.203, 0.651), (s * 0.624, -0.191, 0.67),
-             0.117, 0.079, blue, 0.013)
+             0.117, 0.079, shell, 0.013)
         wing = [(0.388, -0.557), (0.533, -0.493), (0.886, -0.121), (0.87, 0.131),
                 (0.547, 0.03), (0.405, -0.146)]
 
@@ -702,17 +770,23 @@ def skyfang():
             return [(s * (0.453 + (x - 0.4) * 0.78), -0.507 + (y + 0.557) * 0.76,
                      0.82 - 0.27 * (x - 0.45) + 0.407 * (y + 0.08) + lift) for x, y in outline]
 
-        panel("Swept winglet", wing_plane(wing, -0.048), blue, 0.048, 0.011)
-        marking("Winglet rebate", wing_plane(inset(wing, 0.916), 0.003), navy)
-        marking("Winglet panel", wing_plane(inset(wing, 0.855), 0.005), azure)
+        panel("Swept winglet", wing_plane(wing, -0.048), shell, 0.048, 0.011)
+        marking("Winglet rebate", wing_plane(inset(wing, 0.916), 0.003), trim)
+        marking("Winglet panel", wing_plane(inset(wing, 0.855), 0.005), wing_ink)
         for i in range(2):
+            if black:
+                dy = i * 0.102
+                bars = [(0.477, -0.436 + dy), (0.653, -0.254 + dy), (0.851, -0.12 + dy),
+                        (0.85, -0.065 + dy), (0.63, -0.21 + dy), (0.476, -0.368 + dy)]
+                marking("Silver chevron", wing_plane(bars, 0.009), white)
+                continue
             dy = i * 0.087
             groove = [(0.506, -0.426 + dy), (0.635, -0.259 + dy), (0.809, -0.121 + dy),
                       (0.79, -0.169 + dy), (0.65, -0.3 + dy)]
-            panel("Canard groove", wing_plane(groove, 0.006), navy, 0.008, 0.003)
+            panel("Canard groove", wing_plane(groove, 0.006), trim, 0.008, 0.003)
         marking("Wingtip socket", wing_plane([(0.618, -0.039), (0.816, -0.007), (0.822, 0.068)],
-                                              0.01), navy)
-        for x, y, ink in ((0.77, 0.018, red), (0.716, -0.003, silver)):
+                                              0.01), trim)
+        for x, y, ink in ((0.77, 0.018, jewel if black else red), (0.716, -0.003, silver)):
             panel("Wingtip bolt", wing_plane(disc(x, y, 0.018, 0.017), 0.013), ink, 0.008, 0.002)
 
         # Staggered fins carry a red-to-gold transfer. Vertex colours follow the flame tips.
@@ -732,8 +806,22 @@ def skyfang():
             def fin_x(y, z):
                 return x + 0.062 * (z - 0.55 - rise) + 0.068 * y
 
-            transfer = side_panel(s, "Flame vane", profile(vane), fin_x, 0.069, blue, 0.012)
-            transfer(profile(inset(vane, 0.931)), navy)
+            if black:
+                swept = vane[:4] + [(0.386, 1.118), (0.738, 1.222), (0.768, 0.963),
+                                    (1.046, 1.016)] + vane[8:]
+                transfer = side_panel(s, "Raked tail", profile(swept), fin_x, 0.066, shell, 0.012)
+                transfer(profile(inset(swept, 0.927)), trim)
+                transfer(profile(plume), mask, 2)
+                # Trace each edge to keep a constant red keyline, even inside the flame forks.
+                outline = profile(plume)
+                for a, b in zip(outline, outline[1:] + outline[:1]):
+                    v = (Vector(b) - Vector(a)).normalized() * 0.007
+                    n = Vector((-v.y, v.x))
+                    transfer([Vector(a) - v + n, Vector(b) + v + n, Vector(b) + v - n, Vector(a) - v - n],
+                             red, 3)
+                continue
+            transfer = side_panel(s, "Flame vane", profile(vane), fin_x, 0.069, shell, 0.012)
+            transfer(profile(inset(vane, 0.931)), trim)
             transfer(profile(plume), silver, 2)
             paint = transfer(profile(inset(plume, 0.929)), flame, 3)
             gradient = paint.data.color_attributes.new(name="Flame", type='FLOAT_COLOR', domain='POINT')
@@ -742,27 +830,37 @@ def skyfang():
                 gradient.data[vertex.index].color = (0.86 - 0.22 * t, 0.017 + 0.57 * (1 - t)**2, 0.005, 1)
 
         box("Rear hinge", (s * 0.329, 0.594, 0.633), (0.107, 0.924, 0.314), frame, 0.022)
-        box("Rear rail", (s * 0.332, 0.641, 0.796), (0.085, 0.834, 0.06), navy, 0.01)
+        box("Rear rail", (s * 0.332, 0.641, 0.796), (0.085, 0.834, 0.06), trim, 0.01)
         box("Tail lamp bezel", (s * 0.295, 1.036, 0.438), (0.258, 0.149, 0.121), frame, 0.023)
         box("Tail lamp", (s * 0.295, 1.112, 0.44), (0.19, 0.05, 0.066), ruby, 0.009)
         rail("Bridge pillar", (s * 0.326, 0.877, 0.756), (s * 0.421, 1.018, 0.928),
-             0.117, 0.134, blue, 0.01)
+             0.117, 0.134, shell, 0.01)
         for y in (0.32, 0.746):
             cylinder("Deck bolt", (s * 0.331, y, 0.824), 0.026, 0.014, gunmetal, vertices=8, bevel=0.003)
     box("Rear motor", (0, 0.607, 0.576), (0.603, 0.98, 0.307), frame, 0.032)
-    cylinder("Fan ring", (0, 0.543, 0.735), 0.259, 0.046, gunmetal, vertices=36, bevel=0.009)
-    cylinder("Air intake", (0, 0.543, 0.765), 0.232, 0.021, frame, vertices=36, bevel=0.006)
-    for i in range(10):
-        a = i * pi / 5
-        vane = [(r * cos(a + t), 0.543 + r * sin(a + t), z) for r, t, z in
-                [(0.054, 0.09, 0.781), (0.223, 0.44, 0.802), (0.227, 0.61, 0.774), (0.061, 0.33, 0.774)]]
-        panel("Fan blade", vane, gunmetal, 0.012)
-    cylinder("Fan cap", (0, 0.543, 0.79), 0.074, 0.047, frame, vertices=18, bevel=0.008)
-    cylinder("Fan bolt", (0, 0.543, 0.815), 0.033, 0.012, steel, vertices=6, bevel=0.002)
-    for y in (0.34, 0.74):
-        box("Motor brace", (0, y, 0.812), (0.602, 0.043, 0.038), frame, 0.007)
-    box("Tail bridge", (0, 1.013, 0.934), (0.951, 0.216, 0.086), blue, 0.018)
-    box("Bridge inset", (0, 1.015, 0.977), (0.712, 0.164, 0.01), navy, 0.005)
+    if black:
+        # The open truss and V braces are visible through the gap between the swept fins.
+        box("Deep intake", (0, 0.56, 0.742), (0.574, 0.78, 0.035), trim, 0.007)
+        for y in (0.368, 0.722, 0.887):
+            box("Intake crossbar", (0, y, 0.82), (0.619, 0.042, 0.047), mask, 0.005)
+        for s in (-1, 1):
+            rail("Deck truss", (s * 0.274, 0.235, 0.825), (-s * 0.158, 0.921, 0.825), 0.047, 0.048, mask, 0.006)
+            rail("Inner grille", (s * 0.131, 0.197, 0.827), (0, 0.42, 0.827), 0.045, 0.048, mask, 0.005)
+        box("Intake spine", (0, 0.523, 0.835), (0.045, 0.298, 0.047), mask, 0.005)
+    else:
+        cylinder("Fan ring", (0, 0.543, 0.735), 0.259, 0.046, gunmetal, vertices=36, bevel=0.009)
+        cylinder("Air intake", (0, 0.543, 0.765), 0.232, 0.021, frame, vertices=36, bevel=0.006)
+        for i in range(10):
+            a = i * pi / 5
+            vane = [(r * cos(a + t), 0.543 + r * sin(a + t), z) for r, t, z in
+                    [(0.054, 0.09, 0.781), (0.223, 0.44, 0.802), (0.227, 0.61, 0.774), (0.061, 0.33, 0.774)]]
+            panel("Fan blade", vane, gunmetal, 0.012)
+        cylinder("Fan cap", (0, 0.543, 0.79), 0.074, 0.047, frame, vertices=18, bevel=0.008)
+        cylinder("Fan bolt", (0, 0.543, 0.815), 0.033, 0.012, steel, vertices=6, bevel=0.002)
+        for y in (0.34, 0.74):
+            box("Motor brace", (0, y, 0.812), (0.602, 0.043, 0.038), frame, 0.007)
+    box("Tail bridge", (0, 1.013, 0.934), (0.951, 0.216, 0.086), shell, 0.018)
+    box("Bridge inset", (0, 1.015, 0.977), (0.712, 0.164, 0.01), trim, 0.005)
     bpy.ops.object.text_add(location=(0, 1.015, 0.984))
     logo = bpy.context.object
     logo.data.body = "CRUSH GEAR"
@@ -773,8 +871,8 @@ def skyfang():
     logo.data.size = 0.088
     logo.data.resolution_u = 2
     bpy.ops.object.convert(target='MESH')
-    finish(bpy.context.object, "Bridge lettering", silver)
-    box("Canopy backplate", (0, 0.146, 0.862), (0.672, 0.046, 0.236), navy, 0.018)
+    finish(bpy.context.object, "Bridge lettering", red if black else silver)
+    box("Canopy backplate", (0, 0.146, 0.862), (0.672, 0.046, 0.236), trim, 0.018)
     for z in (0.819, 0.879, 0.939):
         box("Cabin vents", (0, 0.174, z), (0.52, 0.045, 0.029), frame, 0.007)
     for z in (0.493, 0.548, 0.603, 0.658):
@@ -1653,8 +1751,8 @@ def onyx():
     finish_painted_model()
 
 
-GEARS = {"lincah": skyfang, "genta": vortex, "nadi": raijin, "phoenix": phoenix, "tyrex": tyrex,
-         "mantis": mantis, "onyx": onyx}
+GEARS = {"lincah": skyfang, "black-skyfang": lambda: skyfang(black=True), "genta": vortex,
+         "nadi": raijin, "phoenix": phoenix, "tyrex": tyrex, "mantis": mantis, "onyx": onyx}
 
 
 def vehicle(name):

@@ -204,6 +204,16 @@ kbd {
 .offline-status span { overflow: hidden; text-overflow: ellipsis; }
 .offline-status i { width: 8px; height: 8px; border-radius: 50%; background: #7c88bd; flex: 0 0 auto; }
 .offline-status.ready i { background: var(--lime); }
+.music-toggle {
+  gap: 6px;
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+  transition: background .15s ease, border-color .15s ease;
+}
+.music-toggle:hover { background: var(--panel-2); }
+.music-toggle[aria-pressed="true"] { border-color: color-mix(in srgb, var(--lime) 55%, var(--edge)); }
+.music-toggle[aria-pressed="false"] { color: var(--muted); }
 
 
 /* Roda gear: yang terpilih di tengah dan paling besar, sisanya melengkung menjauh. */
@@ -236,6 +246,8 @@ kbd {
   transition: left .28s ease, top .28s ease, width .28s ease, height .28s ease, border-color .15s ease;
 }
 .gear-card:hover { border-color: #fff; }
+/* Tujuh posisi di roda. Kartu di seberang pilihan muncul lagi setelah roda berputar. */
+.gear-card[data-at="-4"] { visibility: hidden; transition: none; }
 .gear-card[data-at="-1"], .gear-card[data-at="1"] { --s: calc(var(--s0) * .72); --x: 50px; }
 .gear-card[data-at="-2"], .gear-card[data-at="2"] { --s: calc(var(--s0) * .6); --x: 22px; }
 .gear-card[data-at="-3"], .gear-card[data-at="3"] { --s: calc(var(--s0) * .5); --x: 2px; transition: none; }
@@ -272,6 +284,7 @@ kbd {
 .hero-in { display: grid; justify-items: end; gap: 6px; animation: from-side .3s ease-out both; }
 .gear-type { color: rgba(255, 255, 255, .6); font: 800 clamp(1.4rem, 2.6vw, 2.4rem) / 1 var(--headline); white-space: nowrap; }
 .gear-name { margin-top: -6px; font: italic 900 clamp(3rem, 6.2vw, 6rem) / .9 var(--headline); text-transform: uppercase; white-space: nowrap; text-shadow: 0 4px 0 color-mix(in srgb, var(--gear) 60%, var(--ink)); }
+.gear-name.long-name { font-size: clamp(2.1rem, 4.3vw, 3.75rem); }
 .element {
   display: inline-flex;
   align-items: center;
@@ -828,6 +841,11 @@ select { background: var(--panel-2); color: var(--text); border: 2px solid var(-
   .topbar { padding-right: 156px; }
 }
 
+@media (orientation: landscape) and (min-height: 541px) and (max-width: 1150px) {
+  .garage { grid-template-columns: 194px minmax(0, 1fr) 300px; }
+  .wheel { --s0: min(14vh, 104px); }
+}
+
 /* Layar pendek (ponsel lanskap): panel samping dipadatkan, dua tombol aksi berjajar. */
 @media (max-height: 540px) and (orientation: landscape) {
   .garage { gap: 4px 8px; grid-template-columns: 150px minmax(0, 1fr) minmax(236px, 280px); padding-block: 8px; height: 100vh; height: 100dvh; min-height: 0; }
@@ -954,6 +972,7 @@ select { background: var(--panel-2); color: var(--text); border: 2px solid var(-
   .hero-in { grid-auto-flow: column; justify-content: center; align-items: center; gap: 10px; text-align: center; }
   .gear-type, .gear-story { display: none; }
   .gear-name { margin: 0; font-size: clamp(2rem, 10vw, 3.4rem); }
+  .gear-name.long-name { font-size: min(8.5vw, 3rem); }
   .element { font-size: .8rem; }
   .gauges { grid-area: gauges; justify-content: center; }
   .gauge { width: 68px; gap: 0; }

@@ -2,6 +2,7 @@
 defineProps({ name: { type: String, required: true } });
 // Lambang roh tiap gear dan ikon tombol, digambar sendiri dalam satu gaya pejal.
 const paths = {
+  eclipse: 'M13 1a11 11 0 1 0 10 13A9 9 0 0 1 13 1ZM6 6a9 9 0 0 0 12 12A11 11 0 0 1 6 6ZM18 2l1.3 4.5L23 8l-3.7 1.4L18 13l-1.5-3.6L13 8l3.5-1.5Z',
   blackdragon: 'M12 7a6.5 6.5 0 100 13 6.5 6.5 0 000-13zm0 3.6a2.9 2.9 0 110 5.8 2.9 2.9 0 010-5.8zM5 1l1 4 3 2-2 1.6-3.4-3zm14 0-1 4-3 2 2 1.6 3.4-3zM1 12l3.4 1-.2 2.8zm22 0-3.4 1 .2 2.8zM12 23l-3-1.6h6z',
   golem: 'M6 2h12l4 5-2 11-5 4H9l-5-4L2 7zm0 7 2 3h2l-1-3zm9 0-1 3h2l2-3zm-5 7v2h4v-2z',
   mantis: 'M12 1l2.2 3.6 4-1.4.2 4.2 4.1 1-2.3 3.6 2.3 3.6-4.1 1-.2 4.2-4-1.4L12 23l-2.2-3.6-4 1.4-.2-4.2-4.1-1L3.8 12 1.5 8.4l4.1-1 .2-4.2 4 1.4zm0 7.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',

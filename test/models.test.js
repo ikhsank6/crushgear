@@ -90,6 +90,7 @@ test('the mantis carries two flat saws that turn around the upright axis', async
 
 const weapons = {
   lincah: ['thrust_sword'],
+  'black-skyfang': ['thrust_sword'],
   genta: ['drill_left', 'drill_main', 'drill_right'],
   nadi: ['snap_left', 'snap_right', 'thrust_lance'],
   phoenix: ['snap_left', 'snap_right', 'thrust_lance'],

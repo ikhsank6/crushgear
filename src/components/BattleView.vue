@@ -116,7 +116,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
       </button>
     </header>
 
-    <JurusCutin :side="hud?.cutinSide" :id="hud?.cutinId" :phase="hud?.cutinPhase" :flash="state.flash" :calm="state.settings.reducedMotion" />
+    <JurusCutin :side="hud?.cutinSide" :id="hud?.cutinId" :rival-id="hud?.cutinSide === 'rival' ? state.pair?.[0] : state.pair?.[1]" :phase="hud?.cutinPhase" :flash="state.flash" :calm="state.settings.reducedMotion" />
 
     <div class="controls" :class="hud?.cutinSide ? 'cinema-' + hud.cutinSide : null">
       <div

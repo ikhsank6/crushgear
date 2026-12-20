@@ -247,6 +247,7 @@ test('each spirit strikes in its own way', () => {
   const caster = { x: -3, z: 0 };
   const victim = { x: 2, z: 1 };
   const sword = strikeVelocity('sword', caster, victim, false);
+  const eclipse = strikeVelocity('eclipse', caster, victim, false);
   const dragon = strikeVelocity('dragon', caster, victim, false);
   const thunder = strikeVelocity('thunder', caster, victim, false);
   const phoenix = strikeVelocity('phoenix', caster, victim, false);
@@ -255,7 +256,9 @@ test('each spirit strikes in its own way', () => {
   assert.ok(phoenix.x > phoenix.z && phoenix.z > dragon.z);
   assert.ok(wolf.z > phoenix.z && wolf.x > 0);
   const speed = v => Math.hypot(v.x, v.z);
-  for (const v of [sword, dragon, thunder, phoenix, wolf, mantis]) assert.ok(Math.abs(speed(v) - SUMMON.speed) < 0.001);
+  for (const v of [sword, eclipse, dragon, thunder, phoenix, wolf, mantis]) assert.ok(Math.abs(speed(v) - SUMMON.speed) < 0.001);
+  assert.ok(eclipse.x > 0 && eclipse.z > eclipse.x);
+  assert.ok(strikeVelocity('eclipse', caster, { x: 2, z: -1 }, false).z < 0);
   // Gergaji: ke ujung arena terdekat, di sini ujung +x.
   assert.ok(mantis.x / speed(mantis) > 0.9 && strikeVelocity('mantis', caster, { x: -2, z: 1 }, false).x < 0);
   // Bor: lurus menjauhi pemanggil.

@@ -41,6 +41,11 @@ export const gears = {
     stats: [5, 5, 2], mass: 1.05, speed: 7.4, steering: 3.4, acceleration: 7.6, boost: 5.2,
     halfWidth: 1.26, rear: 1.35, front: 2.3,
   },
+  'black-skyfang': {
+    name: 'Black Skyfang', type: 'Penebas bayangan', jurus: 'Tebasan Gerhana', color: '#ff4658',
+    stats: [5, 4, 3], mass: 1.09, speed: 7.36, steering: 3.09, acceleration: 7.46, boost: 5.43,
+    halfWidth: 1.27, rear: 1.38, front: 2.39,
+  },
   genta: {
     name: 'Vortex', type: 'Benturan berat', jurus: 'Naga Pusaran', color: '#c99bff',
     stats: [3, 2, 5], mass: 1.4, speed: 6.4, steering: 2.55, acceleration: 6.6, boost: 5.9,

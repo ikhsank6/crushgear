@@ -193,7 +193,14 @@ function makeShield(colors) {
   return shield;
 }
 
-function makeKnight(colors) {
+function makeKnight(colors, twinBlades) {
+  if (twinBlades) {
+    const { body, dark, gold } = colors.skin;
+    for (const [material, tint] of [[body, 0x222231], [dark, 0x090914], [gold, 0xb01b2d]]) {
+      material.color.setHex(tint);
+      material.emissive.copy(material.color);
+    }
+  }
   const root = new THREE.Group();
   model(root, 'knight_body', colors.skin);
   const helmet = new THREE.Group();
@@ -216,10 +223,11 @@ function makeKnight(colors) {
   const sword = makeSword(colors);
   sword.position.set(0, -2.7, 0);
   arms[1].add(sword);
-  const shield = makeShield(colors);
-  shield.position.set(-0.55, -2.7, 0.55);
-  arms[0].add(shield);
-  return { root, arms, sword, shield, capeGeometry, capeRest };
+  const offhand = twinBlades ? makeSword(colors) : makeShield(colors);
+  if (twinBlades) offhand.position.copy(sword.position);
+  else offhand.position.set(-0.55, -2.7, 0.55);
+  arms[0].add(offhand);
+  return { root, arms, sword, offhand, capeGeometry, capeRest };
 }
 
 function makePhoenix(colors) {
@@ -263,14 +271,20 @@ function makeImpact(kind, colors, fade) {
   if (kind === 'mantis') return makeSawSlash(colors, { ...kit, fade });
   if (kind === 'blackdragon') return makeVoidImpact(colors, kit);
   const group = new THREE.Group();
-  if (kind === 'sword') {
+  if (kind === 'sword' || kind === 'eclipse') {
     // Bulan sabit tegak searah tebasan, lalu gelombang angin di lantai.
     const slash = new THREE.Group();
     slash.name = 'slash';
-    [[3.6, 0.34, colors.glow], [3.6, 0.12, colors.hot], [2.7, 0.1, colors.glow]].forEach(([radius, width, material]) => {
-      part(slash, new THREE.TorusGeometry(radius, width, 6, 48, Math.PI * 1.05), material,
-        [0, 1.6, -0.6], [0, -Math.PI / 2, -0.35]);
-    });
+    for (const tilt of kind === 'eclipse' ? [-0.78, 0.78] : [0]) {
+      const arc = new THREE.Group();
+      arc.rotation.z = tilt;
+      arc.position.set(0, 1.6, -0.6);
+      slash.add(arc);
+      for (const [radius, width, material] of [[3.6, 0.34, colors.glow], [3.6, 0.12, colors.hot], [2.7, 0.1, colors.glow]]) {
+        part(arc, new THREE.TorusGeometry(radius, width, 6, 48, Math.PI * 1.05), material,
+          [0, 0, 0], [0, -Math.PI / 2, -0.35]);
+      }
+    }
     group.add(slash);
     for (const radius of [1.8, 2.8, 3.8]) {
       part(group, new THREE.TorusGeometry(radius, 0.09, 6, 48), radius > 3 ? colors.glow : colors.hot,
@@ -366,7 +380,7 @@ export class Spirits {
       this.bull = makeBull(colors, kit);
       this.group.add(this.bull.root);
     } else {
-      this.knight = makeKnight(colors);
+      this.knight = makeKnight(colors, kind === 'eclipse');
       this.knight.root.rotation.y = Math.atan2(forward.x, forward.z);
       this.group.add(this.knight.root);
       const slash = this.impact.getObjectByName('slash');
@@ -443,7 +457,7 @@ export class Spirits {
   }
 
   poseKnight(time, rise, attack, after) {
-    const { root, arms, sword, shield, capeGeometry, capeRest } = this.knight;
+    const { root, arms, sword, offhand, capeGeometry, capeRest } = this.knight;
     const gap = this.from.distanceTo(this.to);
     const lunge = attack * Math.max(0, gap - 3.2);
     const back = -2.4 * (1 - attack);
@@ -453,12 +467,21 @@ export class Spirits {
 
     const windup = easeOut(clamp((time - SUMMON.rise * 0.6) / 0.5));
     const [left, right] = arms;
-    left.rotation.set(-0.5 * windup, 0, -0.45);
-    // Perisai tetap tegak di depan badan; pedang diangkat melewati kepala lalu ditebaskan.
-    left.rotation.set(-1.15 * windup + 0.35 * attack, 0, -0.12);
-    shield.rotation.x = -left.rotation.x;
-    right.rotation.set(-2.6 * windup + 2 * attack, 0, 0.22);
-    sword.rotation.x = -1.2 + 1.5 * windup + 0.7 * attack;
+    if (this.kind === 'eclipse') {
+      // Kedua ujung pedang menyilang di depan lawan pada ketinggian berbeda.
+      for (const side of [-1, 1]) {
+        const arm = side < 0 ? left : right;
+        const blade = side < 0 ? offhand : sword;
+        arm.rotation.set(-2.3 * windup + 1.32 * attack, 0, side * (0.46 - 0.38 * attack));
+        blade.rotation.set(0.42 + (0.55 + side * 0.46) * attack, side * (0.21 - 0.99 * attack), 0);
+      }
+    } else {
+      // Perisai tetap tegak di depan badan saat pedang diangkat dan ditebaskan.
+      left.rotation.set(-1.15 * windup + 0.35 * attack, 0, -0.12);
+      offhand.rotation.x = -left.rotation.x;
+      right.rotation.set(-2.6 * windup + 2 * attack, 0, 0.22);
+      sword.rotation.x = -1.2 + 1.5 * windup + 0.7 * attack;
+    }
 
     const position = capeGeometry.attributes.position;
     for (let i = 0; i < position.count; i++) {

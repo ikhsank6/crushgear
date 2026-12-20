@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import './spirit-library.js';
 import { test } from 'node:test';
 import { announcement, hudSnapshot, sameSnapshot, stepGear } from '../src/hud.js';
-import { SOUND_IDS, Sound } from '../src/audio.js';
+import { SOUND_FILES, SOUND_IDS, Sound } from '../src/audio.js';
 import { readInput } from '../src/input.js';
 import { createLoop } from '../src/loop.js';
 import { OPENING, OpeningShow, openingPose, pickOpeningRival } from '../src/opening.js';
@@ -359,13 +359,18 @@ test('the two-gear opening show triggers the clash burst once and cleans up', ()
   assert.equal(scene.children.length, 0, 'removes all opening objects from scene');
 });
 
-test('every sound effect ships as a valid 44.1kHz wav and picks dynamic clash variants', () => {
+test('every sound effect ships as a valid wav or mp3 file and picks dynamic clash variants', () => {
   for (const id of SOUND_IDS) {
-    const wav = readFileSync(new URL(`../public/audio/${id}.wav`, import.meta.url));
-    assert.equal(wav.toString('ascii', 0, 4), 'RIFF', `${id}.wav has RIFF header`);
-    assert.equal(wav.toString('ascii', 8, 12), 'WAVE', `${id}.wav has WAVE header`);
-    assert.equal(wav.readUInt32LE(24), 44100, `${id}.wav is 44.1kHz`);
-    assert.ok(wav.length > 4000, `${id}.wav has audio payload`);
+    const file = SOUND_FILES[id];
+    const bytes = readFileSync(new URL(`../public/audio/${file}`, import.meta.url));
+    assert.ok(bytes.length > 4000, `${file} has audio payload`);
+    if (file.endsWith('.wav')) {
+      assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', `${file} has RIFF header`);
+      assert.equal(bytes.toString('ascii', 8, 12), 'WAVE', `${file} has WAVE header`);
+      assert.equal(bytes.readUInt32LE(24), 44100, `${file} is 44.1kHz`);
+    } else {
+      assert.ok(bytes.toString('ascii', 0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0), `${file} has MP3 header`);
+    }
   }
 
   const played = [];
@@ -397,6 +402,24 @@ test('every sound effect ships as a valid 44.1kHz wav and picks dynamic clash va
   sound.context.currentTime = 1.5;
   sound.play('impact', 0.9);
   assert.equal(played[2], 'impact_heavy', 'switches to heavy clash on strong hits');
+
+  // Teriakan duel memilih klip matchup spesifik "Ayo <Gear>! <Jurus>, kalahkan <Lawan>!"
+  sound.buffers.set('shout_lincah', { id: 'shout_lincah' });
+  sound.buffers.set('shout_lincah_vs_tyrex', { id: 'shout_lincah_vs_tyrex' });
+  const shouted = [];
+  sound.context.createBufferSource = () => {
+    const node = {
+      buffer: null,
+      connect: () => ({ gain: { setValueAtTime() {} }, connect: () => {} }),
+      start() { shouted.push(node.buffer.id); },
+      stop() {},
+      onended: null,
+    };
+    return node;
+  };
+  sound.shout('lincah', 'tyrex');
+  sound.shout('lincah', 'onyx');
+  assert.deepEqual(shouted, ['shout_lincah_vs_tyrex', 'shout_lincah']);
 });
 
 test('the stadium floor is drawn before glow effects, so it cannot paint over them', () => {

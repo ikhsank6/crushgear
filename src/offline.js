@@ -30,6 +30,11 @@ export async function prepareOffline(report, onUpdate) {
     });
     const url = new URL('sw.js', new URL(import.meta.env.BASE_URL, document.baseURI));
     const registration = await serviceWorker.register(url, { updateViaCache: 'none' });
+    // Cek pembaruan segera saat halaman dibuka atau pengguna kembali ke tab ini.
+    registration.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) registration.update().catch(() => {});
+    });
     const worker = registration.installing;
     worker?.addEventListener('statechange', () => {
       if (worker.state === 'redundant' && !navigator.serviceWorker.controller) report('Mode offline belum siap', false);

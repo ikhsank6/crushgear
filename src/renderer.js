@@ -18,6 +18,7 @@ const assetUrl = name => import.meta.env.BASE_URL + 'models/' + name + '.glb';
 // Show each gear's nose and side armor at its opening angle.
 const garageAngles = {
   lincah: { yaw: 0.89, elevation: 0.46 },
+  'black-skyfang': { yaw: 0.71, elevation: 0.58 },
   genta: { yaw: 0.55, elevation: 0.65 },
   nadi: { yaw: -0.57, elevation: 0.62 },
   phoenix: { yaw: -0.48, elevation: 0.52 },
@@ -436,12 +437,17 @@ export class Graphics {
     }
     const stage = mark?.offsetHeight || height * 0.34;
     const middle = mark?.offsetHeight ? mark.offsetTop + stage * 0.58 : 100 + stage / 2;
-    // Layar pendek memakai sudut lebih lebar karena roda dan keterangan mengapit panggung.
-    this.garageCamera.fov = aspect >= 1
-      ? (height < 540 ? 31 : 27.5)
-      : Math.atan((2.7 * height) / (9.6 * Math.min(width, stage * 1.6))) * 360 / Math.PI;
-    if (aspect >= 1) this.garageCamera.setViewOffset(width, height, width * (height < 540 ? 0.085 : 0.05), height * 0.07, width, height);
-    else this.garageCamera.setViewOffset(width, height, 0, height * 0.5 - middle, width, height);
+    // Sisakan ruang untuk ujung pedang saat gear berputar di antara roda pilihan dan panel level.
+    const fitStage = pixels => Math.atan((2.7 * height) / (9.6 * pixels)) * 360 / Math.PI;
+    if (aspect > 1) {
+      const span = mark?.offsetWidth ? mark.offsetWidth + 80 : width;
+      this.garageCamera.fov = Math.max(height < 540 ? 31 : 27.5, fitStage(span));
+      const offset = mark?.offsetWidth ? (width - mark.offsetWidth) / 2 - mark.offsetLeft : width * 0.05;
+      this.garageCamera.setViewOffset(width, height, offset, height * 0.07, width, height);
+    } else {
+      this.garageCamera.fov = fitStage(Math.min(width, stage * 1.6));
+      this.garageCamera.setViewOffset(width, height, 0, height * 0.5 - middle, width, height);
+    }
     this.garageCamera.updateProjectionMatrix();
 
     this.battleCamera.aspect = aspect;
