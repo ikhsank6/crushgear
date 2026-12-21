@@ -11,6 +11,8 @@ export const CORE_SOUND_FILES = {
   round: 'round.wav',
   finish: 'finish.wav',
   intro_theme: 'intro_theme.wav',
+  arena_bgm: 'arena_bgm.mp3',
+  clash_steel: 'clash_steel.mp3',
   // Aset studio ElevenLabs (MP3 44.1 kHz).
   impact_1: 'impact_1.mp3',
   impact_2: 'impact_2.mp3',
@@ -43,6 +45,9 @@ const assetUrl = id => {
   return `${base}audio/${SOUND_FILES[id]}${version ? `?v=${version}` : ''}`;
 };
 
+// Semua sampel benturan sudah dinormalisasi puncak ke ~0 dB lewat ffmpeg.
+const sampleGain = {};
+
 const recipes = {
   count: { level: 0.56, files: ['count'], fallback: [740, 680, 0.11, 'sine', 0.16] },
   go: { level: 0.74, files: ['go'], fallback: [580, 880, 0.28, 'triangle', 0.2] },
@@ -54,7 +59,7 @@ const recipes = {
     cooldown: 0.095,
     files: ['impact_1', 'impact_2', 'impact_3'],
     heavy: 'impact_heavy',
-    heavyAt: 0.62,
+    heavyAt: 0.81,
     fallback: [155, 42, 0.2, 'triangle', 0.24],
   },
   intro_theme: { level: 0.62, files: ['intro_theme'], fallback: [146, 293, 1.2, 'sawtooth', 0.08] },
@@ -71,8 +76,10 @@ const recipes = {
   jurus: { level: 0.48, files: ['jurus'], fallback: [260, 1040, 0.48, 'sawtooth', 0.14] },
   strike: { level: 0.56, files: ['strike'], fallback: [520, 95, 0.42, 'square', 0.14] },
   burst: { level: 0.68, files: ['burst'], fallback: [115, 26, 0.75, 'sawtooth', 0.22] },
-  gear_motor: { level: 0.32, files: ['gear_motor'] },
-  gear_grind: { level: 0.44, files: ['gear_grind'] },
+  arena_bgm: { level: 0.34, files: ['arena_bgm'] },
+  clash_steel: { level: 0.78, pitchSpread: 0.1, files: ['clash_steel'] },
+  gear_motor: { level: 0.28, files: ['gear_motor'] },
+  gear_grind: { level: 0.4, files: ['gear_grind'] },
   gear_launch: { level: 0.72, files: ['gear_launch'] },
   round: { level: 0.72, files: ['round'], fallback: [520, 780, 0.36, 'triangle', 0.16] },
   finish: { level: 0.82, files: ['finish'], fallback: [523, 1046, 0.55, 'triangle', 0.18] },
@@ -193,7 +200,7 @@ export class Sound {
     const recipe = recipes[kind];
     const context = this.context;
     if (!recipe || !context || context.state !== 'running' || this.volume <= 0) return false;
-    const buffer = this.pickBuffer(kind, recipe, strength);
+    const buffer = this.buffers.get(this.pickFile(kind, recipe, strength));
     if (!buffer || !context.createBufferSource) return false;
     const safeOffset = Math.max(0, offsetSec);
     if (safeOffset >= buffer.duration) return false;
@@ -213,11 +220,8 @@ export class Sound {
     const recipe = recipes[kind];
     const context = this.context;
     if (!recipe || !context || context.state !== 'running' || this.volume <= 0) return false;
-    if (this.loops.has(kind)) {
-      this.syncVolume();
-      return true;
-    }
-    const buffer = this.pickBuffer(kind, recipe, strength);
+    if (this.loops.has(kind)) return true;
+    const buffer = this.buffers.get(this.pickFile(kind, recipe, strength));
     if (!buffer || !context.createBufferSource) return false;
     const source = context.createBufferSource();
     const gain = context.createGain();
@@ -225,7 +229,7 @@ export class Sound {
     source.loop = true;
     const target = Math.min(1, Math.max(0.05, strength)) * recipe.level * this.volume;
     gain.gain.setValueAtTime(0.001, context.currentTime);
-    gain.gain.linearRampToValueAtTime(target, context.currentTime + 0.55);
+    gain.gain.setTargetAtTime(target, context.currentTime, kind === 'gear_grind' ? 0.025 : 0.14);
     source.connect(gain).connect(this.output ?? context.destination);
     source.onended = () => { if (this.loops.get(kind)?.source === source) this.loops.delete(kind); };
     this.loops.set(kind, { source, gain, level: recipe.level, strength });
@@ -260,11 +264,18 @@ export class Sound {
     }
   }
 
-  // Suara khas Crush Gear di arena: deru motor RPM tinggi & gesekan baja saat dua gear berdekatan.
-  updateArenaLoops({ active = false, speed = 0, boost = false, grinding = false } = {}) {
+  updateArenaLoops({ active = false, music = true, cutin = false, speed = 0, boost = false, grinding = false } = {}) {
     const context = this.context;
     if (!active || !context || context.state !== 'running' || this.volume <= 0) {
       this.stopArenaLoops();
+      return;
+    }
+    if (music) this.playLoop('arena_bgm');
+    else this.stopLoop('arena_bgm');
+    // Biarkan musik berlanjut selama animasi jurus. Volume turun otomatis saat pilot bicara.
+    if (cutin) {
+      this.stopLoop('gear_motor');
+      this.stopLoop('gear_grind');
       return;
     }
     this.playLoop('gear_motor', 0.55);
@@ -280,10 +291,11 @@ export class Sound {
       this.playLoop('gear_grind', 0.85);
       const grind = this.loops.get('gear_grind');
       if (grind) {
+        grind.source.playbackRate?.setTargetAtTime?.(boost ? 1.24 : 1, context.currentTime, 0.05);
         grind.strength = 0.9;
         grind.gain.gain.setTargetAtTime?.(Math.max(0.0001, grind.strength * grind.level * this.volume), context.currentTime, 0.05);
       }
-    } else if (this.loops.has('gear_grind')) {
+    } else if (this.loops.get('gear_grind')?.strength) {
       const grind = this.loops.get('gear_grind');
       grind.strength = 0;
       grind.gain.gain.setTargetAtTime?.(0.0001, context.currentTime, 0.12);
@@ -291,6 +303,7 @@ export class Sound {
   }
 
   stopArenaLoops() {
+    this.stopLoop('arena_bgm');
     this.stopLoop('gear_motor');
     this.stopLoop('gear_grind');
   }
@@ -331,18 +344,18 @@ export class Sound {
     this.duckSfx(false);
   }
 
-  pickBuffer(kind, recipe, strength) {
+  pickFile(kind, recipe, strength) {
     if (recipe.heavy && strength >= (recipe.heavyAt ?? 0.62) && this.buffers.has(recipe.heavy)) {
-      return this.buffers.get(recipe.heavy);
+      return recipe.heavy;
     }
     const available = recipe.files.filter(id => this.buffers.has(id));
     if (!available.length) return null;
-    if (available.length === 1) return this.buffers.get(available[0]);
+    if (available.length === 1) return available[0];
     const previous = this.lastVariant[kind];
     const pool = available.length > 1 ? available.filter(id => id !== previous) : available;
     const chosen = pool[Math.floor(Math.random() * pool.length)];
     this.lastVariant[kind] = chosen;
-    return this.buffers.get(chosen);
+    return chosen;
   }
 
   play(kind, strength = 1) {
@@ -357,9 +370,12 @@ export class Sound {
     }
 
     const power = Math.min(1, Math.max(0.08, strength));
+    // Lapisi hentakan dengan denting baja setelah pemeriksaan cooldown.
+    if (kind === 'impact') this.play('clash_steel', power * power);
     const gainLevel = power * recipe.level * this.volume;
     const destination = this.output ?? context.destination;
-    const buffer = this.pickBuffer(kind, recipe, power);
+    const file = this.pickFile(kind, recipe, power);
+    const buffer = this.buffers.get(file);
     if (buffer && context.createBufferSource) {
       const source = context.createBufferSource();
       const gain = context.createGain();
@@ -368,7 +384,7 @@ export class Sound {
         const weight = kind === 'impact' ? 1.07 - power * 0.14 : 1;
         source.playbackRate.value = weight + (Math.random() * 2 - 1) * recipe.pitchSpread;
       }
-      gain.gain.setValueAtTime(gainLevel, time);
+      gain.gain.setValueAtTime(gainLevel * (sampleGain[file] ?? 1), time);
       source.connect(gain).connect(destination);
       source.start(time);
       return;

@@ -12,6 +12,7 @@ const props = defineProps({
   phase: { type: String, default: null },
   flash: { type: Number, default: 0 },
   calm: Boolean,
+  command: Boolean,
 });
 const gear = computed(() => gears[props.id]);
 const rival = computed(() => gears[props.rivalId]);
@@ -45,7 +46,7 @@ const shoutLine = computed(() => (gear.value
       </div>
     </div>
 
-    <p v-if="side === 'rival'" class="guard-hint">Tahan Dorong untuk bertahan!</p>
+    <p v-if="side === 'rival' && !command" class="guard-hint">Tahan Dorong untuk bertahan!</p>
   </div>
   <div v-if="flash" :key="flash" class="flash" aria-hidden="true"></div>
 </template>

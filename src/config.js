@@ -80,6 +80,8 @@ export const gears = {
 
 export const gearIds = Object.keys(gears);
 export const reasonLabels = {
+  ko: 'HP habis',
+  hp: 'Unggul HP',
   ringout: 'Keluar arena',
   timeout: 'Waktu habis',
   simultaneous: 'Gugur bersamaan',

@@ -24,19 +24,20 @@ if (!apiKey || apiKey === 'your_elevenlabs_api_key_here') {
   process.exit(1);
 }
 
-const modelId = process.env.ELEVENLABS_TTS_MODEL || 'eleven_multilingual_v2';
+const modelId = process.env.ELEVENLABS_TTS_MODEL || 'eleven_v4';
 const outDir = resolve('public/audio');
 mkdirSync(outDir, { recursive: true });
 
+// Gunakan model ekspresif Eleven v4 dengan tag emosi agar teriakan terdengar hidup seperti di game.
 const voiceConfig = {
-  lincah: [process.env.ELEVENLABS_VOICE_LINCAH || 'TX3LPaxmHKxFdv7VOQHJ', { stability: 0.28, similarity_boost: 0.86, style: 0.78, use_speaker_boost: true }],
-  'black-skyfang': [process.env.ELEVENLABS_VOICE_BLACK_SKYFANG || 'iP95p4xoKVk53GoZ742B', { stability: 0.3, similarity_boost: 0.86, style: 0.8, use_speaker_boost: true }],
-  genta: [process.env.ELEVENLABS_VOICE_GENTA || 'IKne3meq5aSn9XLyUdCD', { stability: 0.34, similarity_boost: 0.86, style: 0.72, use_speaker_boost: true }],
-  nadi: [process.env.ELEVENLABS_VOICE_NADI || 'SOYHLrjzK2X1ezoPC6cr', { stability: 0.26, similarity_boost: 0.86, style: 0.82, use_speaker_boost: true }],
-  phoenix: [process.env.ELEVENLABS_VOICE_PHOENIX || 'FGY2WhTYpPnrIDTdsKH5', { stability: 0.28, similarity_boost: 0.86, style: 0.8, use_speaker_boost: true }],
-  tyrex: [process.env.ELEVENLABS_VOICE_TYREX || 'pNInz6obpgDQGcFmaJgB', { stability: 0.28, similarity_boost: 0.86, style: 0.8, use_speaker_boost: true }],
-  mantis: [process.env.ELEVENLABS_VOICE_MANTIS || 'EXAVITQu4vr4xnSDxMaL', { stability: 0.32, similarity_boost: 0.86, style: 0.76, use_speaker_boost: true }],
-  onyx: [process.env.ELEVENLABS_VOICE_ONYX || 'N2lVS1w4EtoT3dr4eOWO', { stability: 0.34, similarity_boost: 0.86, style: 0.74, use_speaker_boost: true }],
+  lincah: [process.env.ELEVENLABS_VOICE_LINCAH || 'TX3LPaxmHKxFdv7VOQHJ', '[shouting]', { stability: 0.0, similarity_boost: 0.85 }],
+  'black-skyfang': [process.env.ELEVENLABS_VOICE_BLACK_SKYFANG || 'iP95p4xoKVk53GoZ742B', '[fiercely shouting]', { stability: 0.0, similarity_boost: 0.85 }],
+  genta: [process.env.ELEVENLABS_VOICE_GENTA || 'IKne3meq5aSn9XLyUdCD', '[shouting]', { stability: 0.0, similarity_boost: 0.85 }],
+  nadi: [process.env.ELEVENLABS_VOICE_NADI || 'SOYHLrjzK2X1ezoPC6cr', '[yelling]', { stability: 0.0, similarity_boost: 0.85 }],
+  phoenix: [process.env.ELEVENLABS_VOICE_PHOENIX || 'FGY2WhTYpPnrIDTdsKH5', '[shouting]', { stability: 0.0, similarity_boost: 0.85 }],
+  tyrex: [process.env.ELEVENLABS_VOICE_TYREX || 'pNInz6obpgDQGcFmaJgB', '[roaring]', { stability: 0.0, similarity_boost: 0.85 }],
+  mantis: [process.env.ELEVENLABS_VOICE_MANTIS || 'EXAVITQu4vr4xnSDxMaL', '[shouting]', { stability: 0.0, similarity_boost: 0.85 }],
+  onyx: [process.env.ELEVENLABS_VOICE_ONYX || 'N2lVS1w4EtoT3dr4eOWO', '[fiercely]', { stability: 0.0, similarity_boost: 0.85 }],
 };
 
 const sfxJobs = {
@@ -55,15 +56,16 @@ const sfxJobs = {
   home_bgm: ['upbeat energetic anime arcade racing game garage background music, driving synth rock bassline, electric guitar power chords, crisp electronic drums, futuristic battle toy tournament hype vibe, instrumental only, no vocals', 20.0, 0.45],
 };
 
-// Kalimat penuh alami per pilot: "Ayo <Gear>! <Jurus>, kalahkan <Lawan>!"
+// Kalimat penuh ekspresif per pilot: "Ayo <Gear>! <JURUS>, kalahkan <Lawan>!"
 const shoutJobs = {};
 for (const id of gearIds) {
-  const [voiceId, settings] = voiceConfig[id] ?? voiceConfig.lincah;
+  const [voiceId, tag, settings] = voiceConfig[id] ?? voiceConfig.lincah;
   const g = gears[id];
-  shoutJobs[`shout_${id}`] = [voiceId, `Ayo ${g.name}! ${g.jurus}, kalahkan lawanmu!`, settings];
+  const jurusUpper = g.jurus.toUpperCase();
+  shoutJobs[`shout_${id}`] = [voiceId, `${tag} Ayo ${g.name}! ${jurusUpper}! Kalahkan lawanmu!`, settings];
   for (const rivalId of gearIds) {
     if (rivalId === id) continue;
-    shoutJobs[`shout_${id}_vs_${rivalId}`] = [voiceId, `Ayo ${g.name}! ${g.jurus}, kalahkan ${gears[rivalId].name}!`, settings];
+    shoutJobs[`shout_${id}_vs_${rivalId}`] = [voiceId, `${tag} Ayo ${g.name}! ${jurusUpper}! Kalahkan ${gears[rivalId].name}!`, settings];
   }
 }
 
@@ -80,10 +82,12 @@ async function generateSfx(name, [text, duration_seconds, prompt_influence]) {
 }
 
 async function generateShout(name, [voiceId, text, voice_settings]) {
+  const body = { text, model_id: modelId, voice_settings };
+  if (modelId.startsWith('eleven_v3') || modelId.startsWith('eleven_v4')) body.language_code = 'id';
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_64`, {
     method: 'POST',
     headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-    body: JSON.stringify({ text, model_id: modelId, voice_settings }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`TTS ${name} gagal (${res.status}): ${await res.text()}`);
   const buf = Buffer.from(await res.arrayBuffer());

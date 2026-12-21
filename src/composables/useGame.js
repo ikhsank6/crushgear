@@ -1,10 +1,12 @@
 import { nextTick, reactive, shallowRef } from 'vue';
+import { CRUISE_RATE } from '../command-motion.js';
+import { CommandDuel, commandKeys } from '../command-duel.js';
 import { Sound } from '../audio.js';
 import { gears, gearIds, levels, reasonLabels } from '../config.js';
 import { enterLandscape } from '../fullscreen.js';
 import { Duel, initPhysics } from '../game.js';
 import { hudSnapshot, sameSnapshot, stepGear } from '../hud.js';
-import { readInput } from '../input.js';
+import { gamepadCommands, readInput } from '../input.js';
 import { createLoop } from '../loop.js';
 import { prepareOffline } from '../offline.js';
 import { pickOpeningRival } from '../opening.js';
@@ -27,6 +29,7 @@ export function useGame(showOpening = false) {
     selected: gearIds.includes(requestedGear) ? requestedGear : gearIds[0],
     ready: false,
     paused: false,
+    gamepad: false,
     portrait: false,
     // Naik setiap duel baru dan setiap kembali ke garasi, dipakai tampilan untuk memindah fokus.
     matchSerial: 0,
@@ -69,6 +72,7 @@ export function useGame(showOpening = false) {
   let openingAudioAt = 0;
   let openingThemeStarted = false;
   let prevPlayerPos = null;
+  let previousButtons = new Set();
 
   async function playIntroTheme(fromStart = false) {
     if (!state.opening || openingThemeStarted) return;
@@ -216,6 +220,7 @@ export function useGame(showOpening = false) {
       playerId: state.pair[0],
       rivalId: state.pair[1],
       outcome: score.outcome,
+      mode: duel instanceof CommandDuel ? 'command' : 'classic',
       level: state.settings.level,
       playerScore: score.player,
       rivalScore: score.rival,
@@ -244,15 +249,16 @@ export function useGame(showOpening = false) {
     sound.unlock();
     sound.preloadMatch(...state.pair);
     resetInput();
-    duel?.free();
+    duel?.free?.();
     const [player, rival] = state.pair;
     const matchId = globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
     currentRecord = undefined;
-    duel = new Duel(player, rival, (kind, data) => {
+    const Match = state.settings.mode === 'classic' ? Duel : CommandDuel;
+    duel = new Match(player, rival, (kind, data) => {
       if (kind === 'impact' || kind === 'wall') graphics.impact(data);
       if (kind === 'impact' && data.jurus && !data.guarded && !state.settings.reducedMotion) {
         state.flash++;
-        slow = 0.55;
+        slow = duel instanceof CommandDuel ? 0.19 : 0.55;
       }
       if (kind === 'finish') {
         sound.stopShout();
@@ -281,7 +287,7 @@ export function useGame(showOpening = false) {
     state.screen = 'duel';
     state.matchSerial++;
     slots.battle.append(canvas);
-    graphics.duelMode(player, rival);
+    graphics.duelMode(player, rival, duel instanceof CommandDuel);
     nextTick(() => graphics.updateSize());
   }
 
@@ -290,7 +296,7 @@ export function useGame(showOpening = false) {
     sound.stopArenaLoops();
     prevPlayerPos = null;
     resetInput();
-    duel?.free();
+    duel?.free?.();
     duel = undefined;
     skipIntro();
     state.paused = false;
@@ -365,6 +371,17 @@ export function useGame(showOpening = false) {
       graphics.render(seconds);
       return;
     }
+    if (duel.command && state.gamepad) {
+      const pad = Array.from(navigator.getGamepads()).find(pad => pad?.mapping === 'standard');
+      const current = gamepadCommands(pad);
+      for (const button of current) {
+        if (previousButtons.has(button)) continue;
+        if (button === 'pause') setPause(!state.paused);
+        else if (state.intro && !state.paused) skipIntro();
+        else sendCommand(button);
+      }
+      previousButtons = current;
+    }
     let step = state.paused ? 0 : seconds;
     if (step && introLeft > 0) {
       introLeft -= step;
@@ -377,20 +394,21 @@ export function useGame(showOpening = false) {
     }
     if (step) duel.tick(step, readInput(keys, touch));
     const view = duel.view;
-    const liveArena = !state.paused && !state.intro && view.phase === 'live' && !view.cutin;
+    const liveArena = !state.paused && !state.intro && view.phase === 'live';
     if (liveArena) {
       const p = view.player;
       const r = view.rival;
-      const dist = Math.hypot(p.x - r.x, p.z - r.z);
       const speed = prevPlayerPos && step > 0
         ? Math.hypot(p.x - prevPlayerPos.x, p.z - prevPlayerPos.z) / step
         : (p.boostTime > 0 ? 8.5 : 5.8);
       prevPlayerPos = { x: p.x, z: p.z };
       sound.updateArenaLoops({
         active: true,
-        speed,
+        music: !state.musicMuted,
+        cutin: Boolean(view.cutin),
+        speed: view.command ? speed / CRUISE_RATE : speed,
         boost: p.boostTime > 0 || r.boostTime > 0,
-        grinding: dist < 3.9 && p.fall === 0 && r.fall === 0,
+        grinding: view.inContact && p.fall === 0 && r.fall === 0,
       });
     } else {
       prevPlayerPos = null;
@@ -443,7 +461,25 @@ export function useGame(showOpening = false) {
     },
   };
 
+  function sendCommand(key) {
+    if (!activeGame() || state.intro || !duel.command) return;
+    if (key === 1 && duel.stageName === 'clash') key = 'press';
+    if (duel.command(key)) state.hud = hudSnapshot(duel.view);
+  }
+
   function wireWindow() {
+    function detectGamepad() {
+      try {
+        state.gamepad = Boolean(navigator.getGamepads && Array.from(navigator.getGamepads()).some(pad => pad?.mapping === 'standard'));
+      } catch {
+        // Peramban dapat menonaktifkan akses stik saat game dimuat dalam iframe.
+        state.gamepad = false;
+      }
+      previousButtons.clear();
+    }
+    detectGamepad();
+    window.addEventListener('gamepadconnected', detectGamepad);
+    window.addEventListener('gamepaddisconnected', detectGamepad);
     portraitTouch = matchMedia('(pointer: coarse) and (orientation: portrait)');
     window.addEventListener('keydown', event => {
       if (state.opening) return;
@@ -459,6 +495,9 @@ export function useGame(showOpening = false) {
       if (event.code === 'Escape') {
         event.preventDefault();
         if (!event.repeat) setPause(!state.paused);
+      } else if (activeGame() && duel.command && commandKeys[event.code]) {
+        event.preventDefault();
+        if (!event.repeat) sendCommand(commandKeys[event.code]);
       } else if (activeGame() && heldCodes.has(event.code)) {
         event.preventDefault();
         keys.add(event.code);
@@ -537,7 +576,7 @@ export function useGame(showOpening = false) {
   }
 
   return {
-    state, gears, saver, pointer, boot, finishOpening, unlockIntroAudio, toggleMusic, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
+    state, gears, saver, pointer, sendCommand, boot, finishOpening, unlockIntroAudio, toggleMusic, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
     retryMatch, retryPending, setLevel, storeSettings, removeData, history,
   };
 }

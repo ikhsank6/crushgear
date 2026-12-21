@@ -1,5 +1,6 @@
 export const defaults = {
   volume: 0.55,
+  mode: 'command',
   reducedMotion: false,
   quality: 'auto',
   level: 'normal',

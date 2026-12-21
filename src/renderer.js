@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gears, gearIds } from './config.js';
+import { ARENA_SCALE } from './command-motion.js';
 import { makeArenaFx } from './arena-fx.js';
 import { makeStageFx } from './garage-stage.js';
 import { GARAGE_SPIN_RATE, moveWeapons, weaponNodes } from './weapons.js';
@@ -163,6 +164,36 @@ function makeStage() {
   return group;
 }
 
+// Pita mengikuti kedua sisi bodi. Ujungnya memudar sepanjang arah putaran.
+function spinRibbon(sign) {
+  const positions = [];
+  const colors = [];
+  const faces = [];
+  for (let blade = 0; blade < 3; blade++) {
+    const base = positions.length / 3;
+    for (let i = 0; i <= 36; i++) {
+      const t = i / 36;
+      const angle = blade * 2 * Math.PI / 3 - sign * t * 2.85;
+      const radius = 1.95 + 0.55 * t;
+      for (const edge of [0, 1]) {
+        const r = radius + edge * 0.26 * (1 - t);
+        positions.push(r * Math.sin(angle), 0.24 + 0.36 * t + 0.18 * edge, r * Math.cos(angle));
+        colors.push(1, 1, 1, (1 - t) * (edge ? 0.96 : 0.06));
+      }
+      const j = base + i * 2;
+      if (i) faces.push(j - 2, j - 1, j, j, j - 1, j + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  geometry.setIndex(faces);
+  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false,
+  }));
+}
+
 function marker(color, rival) {
   const group = new THREE.Group();
   group.add(ring(1.66, 1.71, color, 0.75));
@@ -268,6 +299,7 @@ export class Graphics {
     this.openingShow = null;
     this.onOpeningPass = null;
     this.follow = null;
+    this.trackCamera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
     this.cutCamera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
     this.acting = null;
     this.previewTime = null;
@@ -396,7 +428,10 @@ export class Graphics {
       if (color) child.material.color.setHex(color);
     });
     this.arenaFx = makeArenaFx();
-    this.battle.add(arena, makeStadium(), this.arenaFx.group);
+    this.arena = new THREE.Group();
+    this.arena.add(arena, makeStadium(), this.arenaFx.group);
+    this.spinTrails = [spinRibbon(1), spinRibbon(-1)];
+    this.battle.add(this.arena, ...this.spinTrails);
     this.playerMark = marker(playerColor, false);
     this.rivalMark = marker(rivalColor, true);
     this.battle.add(this.playerMark, this.rivalMark);
@@ -528,7 +563,10 @@ export class Graphics {
     this.updateSize();
   }
 
-  duelMode(player, rival) {
+  duelMode(player, rival, command = false) {
+    const scale = command ? ARENA_SCALE : 1;
+    this.arena.scale.set(scale, 1, scale);
+    this.spinTrails.forEach((trail, i) => trail.material.color.set(gears[i ? rival : player].color));
     if (this.player) this.battle.remove(this.player, this.rival);
     this.player = modelInstance(this.models[player]);
     this.rival = modelInstance(this.models[rival]);
@@ -580,7 +618,7 @@ export class Graphics {
       this.effects.burst({ x, z }, '#ffffff', false, this.reducedMotion);
     }
     if (this.reducedMotion) return;
-    this.arenaFx.hit({ x, z, strength: jurus ? 1 : strength });
+    this.arenaFx.hit({ x: x / this.arena.scale.x, z: z / this.arena.scale.z, strength: jurus ? 1 : strength });
     const heavy = Boolean(jurus) || strength >= 0.62;
     const count = (this.quality === 'low' ? 12 : 22) * (jurus ? 3 : heavy ? 2 : 1);
     const geometry = new THREE.BufferGeometry();
@@ -692,14 +730,31 @@ export class Graphics {
       return;
     }
     this.act(dt, view);
+    if (view.command?.stage === 'clash' && !this.reducedMotion && dt > 0) {
+      const { x: centerX, z: centerZ } = view.contact;
+      for (let i = 0; i < Math.ceil(dt * 330); i++) {
+        const a = Math.random() * Math.PI * 2;
+        const speed = 4 + Math.random() * 8;
+        this.emitDriveSpark(centerX, 0.37, centerZ, Math.sin(a) * speed, 1 + Math.random() * 7, Math.cos(a) * speed, 0.12 + Math.random() * 0.15);
+      }
+    }
     this.lamps.forEach((light, index) => this.shine(light, this.summons[index]));
     const pairs = [[view.player, this.player, this.playerMark], [view.rival, this.rival, this.rivalMark]];
     this.frameDuel(dt, view);
     const camera = this.frameCutin(dt, view);
     for (const [index, [car, mesh, mark]] of pairs.entries()) {
       const pose = flingPose(car, this.reducedMotion);
-      mesh.position.set(pose.x, pose.y, pose.z);
-      const yawDelta = car.yaw - (mesh.userData.yaw ?? car.yaw);
+      mesh.position.set(pose.x, pose.y + (car.lift ?? 0), pose.z);
+      if (this.reducedMotion && view.command) pose.ry = car.heading;
+      const trail = this.spinTrails[index];
+      trail.visible = !this.reducedMotion && car.spinTrail > 0;
+      if (trail.visible) {
+        trail.position.copy(mesh.position);
+        trail.rotation.y = car.yaw;
+        trail.material.opacity = car.spinTrail;
+      }
+      const turnAngle = car.yaw - (mesh.userData.yaw ?? car.yaw);
+      const yawDelta = Math.atan2(Math.sin(turnAngle), Math.cos(turnAngle));
       const lean = this.reducedMotion || car.fall ? 0 : leanFor(yawDelta, dt);
       mesh.userData.lean = (mesh.userData.lean ?? 0) + (lean - (mesh.userData.lean ?? 0)) * Math.min(1, dt * 10);
       const prevX = mesh.userData.px ?? car.x;
@@ -707,7 +762,7 @@ export class Graphics {
       mesh.userData.yaw = car.yaw;
       mesh.userData.px = car.x;
       mesh.userData.pz = car.z;
-      mesh.rotation.set(pose.rx, pose.ry, pose.rz + mesh.userData.lean, 'YXZ');
+      mesh.rotation.set(pose.rx, pose.ry, pose.rz + mesh.userData.lean + (car.roll ?? 0), 'YXZ');
       this.rushing(view, index, car, mesh);
       // Percikan api saat gear melaju cepat, mendorong, berbelok tajam, atau berputar.
       if (!this.reducedMotion && dt > 0 && car.fall === 0 && !view.cutin) {
@@ -740,12 +795,24 @@ export class Graphics {
       mark.userData.swirl.rotation.y -= dt * 14;
       const casting = view.cutin?.side === (index ? 'rival' : 'player');
       this.effects.update(dt, index, car, { casting, hushed: Boolean(view.cutin) && !casting, camera, calm: this.reducedMotion });
-      // Lambang dan kubah lama digantikan roh.
-      this.effects.auras[index].emblem.visible = this.effects.auras[index].dome.visible = false;
+      const aura = this.effects.auras[index];
+      aura.emblem.visible = false;
+      const defense = car.action === 'guard' && (view.command?.stage === 'rush' || car.hit > 0 || view.cutin);
+      aura.dome.visible = Boolean(defense);
+      if (defense) {
+        aura.root.visible = true;
+        aura.root.position.set(car.x, car.lift ?? 0, car.z);
+        aura.flames.visible = aura.bolts.visible = false;
+        for (const ring of aura.rings) ring.visible = false;
+        aura.dome.scale.setScalar(0.85);
+        aura.shell.rotation.y += dt * 2;
+      } else if (casting) {
+        for (const ring of aura.rings) ring.visible = true;
+      }
       mark.position.set(car.x, 0.025, car.z);
       mark.rotation.y = car.yaw;
       mark.scale.setScalar(car.boostTime > 0 && !this.reducedMotion ? 1.06 : 1);
-      mark.visible = car.fall === 0 && !view.cutin;
+      mark.visible = car.fall === 0 && !view.cutin && !view.command;
     }
     this.spin(dt * (view.cutin ? 40 : 18));
     // Arena baru digelapkan saat roh keluar, supaya terjangan pembuka terlihat jelas.
@@ -756,11 +823,67 @@ export class Graphics {
     this.effects.animate(dt);
     this.shake *= Math.exp(-dt * 15);
     this.renderer.toneMappingExposure = dark ? 0.45 : view.cutin ? 0.95 : 1.25;
-    this.renderer.render(this.battle, camera);
+    if (view.command?.stage === 'choose') this.renderTracks(view);
+    else this.renderer.render(this.battle, camera);
+  }
+
+  // Pemain di bawah, CPU di atas. Simulasi dan partikel diperbarui sekali untuk kedua kamera.
+  renderTracks(view) {
+    const { renderer, trackCamera: camera } = this;
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    const half = Math.floor(height / 2);
+    if (!half || !width) return;
+    camera.aspect = width / half;
+    camera.updateProjectionMatrix();
+    renderer.setScissorTest(true);
+    for (const side of ['player', 'rival']) {
+      const car = view[side];
+      const sign = side === 'player' ? 1 : -1;
+      const y = sign === 1 ? 0 : half;
+      const h = sign === 1 ? half : height - half;
+      renderer.setScissor(0, y, width, h);
+      renderer.setViewport(0, y, width, h);
+      const angle = car.yaw - sign * (1.08 + (this.reducedMotion ? 0 : 0.15 * Math.sin(view.command.progress * Math.PI)));
+      const pan = this.reducedMotion ? 0 : Math.sin(view.command.progress * Math.PI * 1.4);
+      const distance = Math.max(7.05 + pan * 0.75, 9.4 / camera.aspect);
+      camera.position.set(car.x + Math.sin(angle) * distance, 3.55, car.z + Math.cos(angle) * distance);
+      const lead = 0.85 + pan * 1.55;
+      camera.lookAt(car.x + Math.sin(car.yaw) * lead, 0.62 - sign * 0.32, car.z + Math.cos(car.yaw) * lead);
+      renderer.render(this.battle, camera);
+    }
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, width, height);
+  }
+
+  frameCommand(view) {
+    const { player, rival, command } = view;
+    const camera = this.battleCamera;
+    const dx = rival.x - player.x;
+    const dz = rival.z - player.z;
+    const gap = Math.hypot(dx, dz);
+    const start = command.stage === 'launch';
+    const rush = command.stage === 'rush';
+    const tilt = start ? 0.76 : rush ? 0.56 - 0.28 * command.progress : 0.28;
+    const orbit = start ? 0.55 - command.progress * 0.6 : 0.22 * Math.sin(command.progress * Math.PI);
+    const azimuth = (command.dodgeAngle == null ? Math.atan2(-dz, dx) : -command.dodgeAngle) + orbit;
+    const fit = (gap * 0.5 + 2.65) * 1.12 / (camera.aspect * Math.tan(battleFov * Math.PI / 360));
+    const close = command.stage === 'clash' ? 9.8 - command.progress : 9.8;
+    const distance = start ? Math.max(46 - 8 * command.progress, fit * 1.35)
+      : (fit + close + Math.hypot(fit - close, 2.5)) / 2;
+    const shake = Math.sin(performance.now() / 19) * this.shake * 0.55;
+    const x = (player.x + rival.x) * 0.5 + shake;
+    const y = 0.58 + Math.max(player.lift, rival.lift) * 0.45;
+    const z = (player.z + rival.z) * 0.5;
+    camera.position.set(x + Math.sin(azimuth) * distance * Math.cos(tilt), y + Math.sin(tilt) * distance,
+      z + Math.cos(azimuth) * distance * Math.cos(tilt));
+    camera.lookAt(x, y, z);
   }
 
   frameDuel(dt, view) {
+    if (view.command && !this.reducedMotion) return this.frameCommand(view);
     const wanted = battleFrame(view.player, view.rival, this.battleCamera.aspect, this.reducedMotion);
+    if (view.command) wanted.distance *= ARENA_SCALE;
     this.follow ??= { ...wanted };
     const blend = 1 - Math.exp(-dt * 3);
     for (const key of ['x', 'z', 'distance']) this.follow[key] += (wanted[key] - this.follow[key]) * blend;

@@ -5,6 +5,8 @@ import { spirits } from '../jurus.js';
 import { pilots } from '../pilots.js';
 import GameIcon from './GameIcon.vue';
 import { announcement } from '../hud.js';
+import CommandPanel from './CommandPanel.vue';
+import { COMMAND_SECONDS } from '../command-duel.js';
 import JurusCutin from './JurusCutin.vue';
 
 const game = inject('game');
@@ -26,6 +28,8 @@ const names = computed(() => (state.pair ?? []).map(id => gears[id].name));
 const fighters = computed(() => (state.pair ?? []).map((id, index) => ({
   ...gears[id],
   kind: spirits[id].kind,
+  hp: index ? hud.value?.rivalHp : hud.value?.playerHp,
+  tp: index ? hud.value?.rivalEnergy : hud.value?.energy,
   meter: (index ? hud.value?.rivalMeter : hud.value?.meter) ?? 0,
   side: index ? 'rival' : 'player',
   tag: index ? 'CPU' : 'P1',
@@ -41,7 +45,7 @@ const started = ref(false);
 let startTimer;
 watch(() => hud.value?.phase, (phase, previous) => {
   clearTimeout(startTimer);
-  started.value = phase === 'live' && previous === 'countdown';
+  started.value = !hud.value?.stage && phase === 'live' && previous === 'countdown';
   if (started.value) startTimer = setTimeout(() => { started.value = false; }, 800);
 });
 const banner = computed(() => (state.result || state.intro ? null : announcement(hud.value, started.value)));
@@ -78,7 +82,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
 </script>
 
 <template>
-  <main id="battle" class="battle" :style="{ '--p1': fighters[0]?.color, '--p2': fighters[1]?.color }" @contextmenu.prevent :hidden="state.screen !== 'duel'" aria-label="Arena duel">
+  <main id="battle" class="battle" :class="{ komando: hud?.stage }" :style="{ '--p1': fighters[0]?.color, '--p2': fighters[1]?.color }" @contextmenu.prevent :hidden="state.screen !== 'duel'" aria-label="Arena duel">
     <div id="battle-slot" ref="slot" class="battle-canvas" aria-hidden="true"></div>
     <header class="hud" :class="{ cinema: hud?.cutinSide }">
       <section v-for="fighter in fighters" :key="fighter.side" class="fighter" :class="'fighter-' + fighter.side" :style="{ '--gear': fighter.color }" :aria-label="'Gear ' + fighter.tag">
@@ -91,7 +95,12 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
           <span class="wins" role="img" :aria-label="'Menang ' + fighter.wins + ' dari 2 ronde'">
             <i v-for="round in 2" :key="round" :class="{ won: round <= fighter.wins }"></i>
           </span>
-          <span class="jurus-line">
+          <div v-if="hud?.stage" class="duel-gauges">
+            <span v-for="(value, stat) in { HP: fighter.hp, TP: fighter.tp, BT: fighter.meter }" :key="stat" :class="stat">
+              <b>{{ stat }}</b><i><em :style="scale(value)"></em></i><strong>{{ value }}</strong>
+            </span>
+          </div>
+          <span v-else class="jurus-line">
             <span
               class="jurus-meter" :class="{ ready: fighter.meter >= 100 }"
               :aria-label="fighter.side === 'rival' ? 'Meter jurus lawan' : 'Meter jurusmu'"
@@ -106,7 +115,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
         <span id="round-number" class="round-label">Ronde {{ hud?.round ?? 1 }}</span>
         <time id="timer">{{ hud?.seconds ?? ROUND_SECONDS }}</time>
         <span class="timebar" :class="{ low: (hud?.seconds ?? ROUND_SECONDS) <= 10 }" aria-hidden="true">
-          <span :style="scale((hud?.seconds ?? ROUND_SECONDS) / ROUND_SECONDS * 100)"></span>
+          <span :style="scale((hud?.seconds ?? ROUND_SECONDS) / (hud?.stage ? COMMAND_SECONDS : ROUND_SECONDS) * 100)"></span>
         </span>
         <strong id="round-score" class="sr-only">{{ hud?.playerScore ?? 0 }} : {{ hud?.rivalScore ?? 0 }}</strong>
         <span id="wall-warning" class="wall-warning" role="status">{{ hud?.weakWall ? 'Dinding melemah' : '' }}</span>
@@ -116,9 +125,10 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
       </button>
     </header>
 
-    <JurusCutin :side="hud?.cutinSide" :id="hud?.cutinId" :rival-id="hud?.cutinSide === 'rival' ? state.pair?.[0] : state.pair?.[1]" :phase="hud?.cutinPhase" :flash="state.flash" :calm="state.settings.reducedMotion" />
+    <JurusCutin :command="Boolean(hud?.stage)" :side="hud?.cutinSide" :id="hud?.cutinId" :rival-id="hud?.cutinSide === 'rival' ? state.pair?.[0] : state.pair?.[1]" :phase="hud?.cutinPhase" :flash="state.flash" :calm="state.settings.reducedMotion" />
 
-    <div class="controls" :class="hud?.cutinSide ? 'cinema-' + hud.cutinSide : null">
+    <CommandPanel :gamepad="state.gamepad" v-if="hud?.stage && hud.phase === 'live' && !state.result" :hud="hud" @command="game.sendCommand" />
+    <div :hidden="!!hud?.stage" class="controls" :class="hud?.cutinSide ? 'cinema-' + hud.cutinSide : null">
       <div
         id="joystick" ref="joystick" class="joystick" aria-label="Joystick sudut luncur dan senggol"
         @pointerdown="pointer.stickDown" @pointermove="pointer.stickMove" @lostpointercapture="pointer.stickLost"
@@ -140,7 +150,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
     <div id="round-banner" class="announce" :class="banner?.tone" role="status" :hidden="!banner">
       <div :key="banner?.key" class="announce-band">
         <strong>{{ banner?.title }}</strong>
-        <span v-if="banner?.subtitle">{{ banner.subtitle }} <span v-if="banner.tone === 'count'" class="keys"><kbd>A</kbd><kbd>D</kbd></span></span>
+        <span v-if="banner?.subtitle">{{ banner.subtitle }} <span v-if="banner.tone === 'count' && !hud?.stage" class="keys"><kbd>A</kbd><kbd>D</kbd></span></span>
       </div>
     </div>
 

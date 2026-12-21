@@ -7,6 +7,11 @@ import GameIcon from './GameIcon.vue';
 import GameLogo from './GameLogo.vue';
 
 const game = inject('game');
+const commandNotes = {
+  easy: 'Komando · Serangan ringan dan zona adu kuat lebih lebar.',
+  normal: 'Komando · Pilih serangan dan level sebelum waktu habis.',
+  hard: 'Komando · Lawan sering membalas. Bidik zona hijau yang lebih sempit.',
+};
 const { state } = game;
 const slot = ref();
 const roster = ref();
@@ -136,7 +141,7 @@ watch(() => [state.garageSerial, state.settingsStatus], loadRecord);
             <span>{{ level.name }}</span>
           </label>
         </fieldset>
-        <p id="level-note" class="level-note">{{ (levels[state.settings.level] ?? levels.normal).note }}</p>
+        <p id="level-note" class="level-note">{{ state.settings.mode === 'classic' ? (levels[state.settings.level] ?? levels.normal).note : commandNotes[state.settings.level] }}</p>
       </div>
 
       <div class="extras">

@@ -1,6 +1,6 @@
 # Gear Bentur
 
-Game duel gear 3D di browser: atur sudut luncur, bantu gearmu, dan lempar lawan keluar ring. Dokumen kebutuhan produk ada di [PRD.md](PRD.md).
+Game duel gear 3D di browser. Dalam mode Komando, pilih serangan dan level, tangkis serangan lawan, lalu rebut momentum saat gear beradu. Dokumen kebutuhan produk ada di [PRD.md](PRD.md).
 
 ## Jalankan
 
@@ -12,7 +12,20 @@ npm run build
 npm run preview -- --host 127.0.0.1
 ```
 
-Buka [http://127.0.0.1:4173](http://127.0.0.1:4173). Pilih gear (panah kiri kanan juga bisa), lalu tekan **Mulai duel**. Layar VS bisa dilewati dengan klik atau Enter. Gear melaju sendiri. **A** **D** atau panah kiri kanan mengatur sudut luncur dan menyenggol, **Spasi** mendorong, **E** memanggil roh jurus saat meternya penuh (tahan **Spasi** saat lawan memanggil untuk bertahan), dan **Esc** menjeda. Di ponsel, gunakan joystick serta tombol **Dorong** dan **Jurus** dalam orientasi lanskap.
+Buka [http://127.0.0.1:4173](http://127.0.0.1:4173). Pilih gear (panah kiri kanan juga bisa), lalu tekan **Mulai duel**. Layar VS bisa dilewati dengan klik atau Enter. Mode utama adalah **Komando**. Gear bergerak otomatis di layar terbagi, dengan CPU di atas dan pemain di bawah. Kamera menyatu saat benturan. Di ponsel, ketuk tombol di arena dalam orientasi lanskap.
+
+| Aksi | Keyboard | Stik standar |
+| --- | --- | --- |
+| Pilih Dash / Spin | ↑ / ↓ | Atas / bawah |
+| Jalankan serangan Lv.1–4 | 1 / 2 / 3 / 4 | ○ / × / □ / △ |
+| Tahan / Hindar | ← / → | Kiri / kanan |
+| Adu kuat saat penunjuk di zona hijau | Spasi | ○ |
+| Jurus ketika BT penuh | E | R1 |
+| Jeda | Esc | Start |
+
+Hindari Dash atau tahan Spin dan jurus. Untuk membalas serangan biasa, pilih gerakan dan level saat bertahan. TP pulih setiap pergantian aksi. Lv.1 selalu gratis. Menang dengan menghabiskan HP lawan atau unggul HP setelah waktu habis. [Panduan duel dan audio](docs/analisis-duel.md).
+
+Pilih **Pengaturan → Mode duel → Klasik** untuk bermain dengan aturan keluar ring. A/D mengarahkan gear, Spasi mendorong dan menahan serangan jurus, E memanggil jurus.
 
 Mode offline siap setelah indikator **Siap dimainkan offline** muncul. Riwayat dan pengaturan menggunakan IndexedDB pada profil browser dan alamat situs tersebut.
 

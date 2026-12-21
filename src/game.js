@@ -200,6 +200,7 @@ export class Duel {
     this.remaining = ROUND_SECONDS;
     this.countdown = 3;
     this.phase = 'countdown';
+    this.inContact = false;
     this.hitCooldown = 0;
     this.freeze = 0;
     this.cutin = null;
@@ -304,18 +305,18 @@ export class Duel {
   }
 
   handleImpact(p, r, a, b) {
-    if (this.hitCooldown > 0) return;
+    // Gesekan tetap terdengar saat gear saling menekan di sela dua hantaman.
+    this.inContact = false;
+    this.world.contactPair(this.player.collider, this.rival.collider, manifold => {
+      if (manifold.numSolverContacts() > 0) this.inContact = true;
+    });
+    if (!this.inContact || this.hitCooldown > 0) return;
     const distance = Math.hypot(r.x - p.x, r.z - p.z);
     if (distance > this.player.spec.front + this.rival.spec.front + 0.4 || distance < 0.001) return;
     const dx = (r.x - p.x) / distance;
     const dz = (r.z - p.z) / distance;
     const approach = (a.x - b.x) * dx + (a.z - b.z) * dz;
     if (approach < 2.6) return;
-    let contact = false;
-    this.world.contactPair(this.player.collider, this.rival.collider, manifold => {
-      if (manifold.numSolverContacts() > 0) contact = true;
-    });
-    if (!contact) return;
 
     const impact = approach - 2.6;
     // Penyerang yang lebih kencang memberi pentalan lebih besar daripada yang diterimanya.
@@ -347,6 +348,7 @@ export class Duel {
 
   // Duel berhenti selama roh muncul. `casters` berisi sisi yang memanggil.
   summon(casters) {
+    this.inContact = false;
     this.casters = casters;
     this.freeze = SUMMON.rush + SUMMON.rise + SUMMON.strike;
     this.hitCooldown = 0;
@@ -402,6 +404,7 @@ export class Duel {
       remaining: this.remaining, round: Math.min(3, this.rounds.length + Number(this.phase !== 'break' && this.phase !== 'finished')),
       score: this.score ?? matchResult(this.rounds), rounds: this.rounds,
       phase: this.phase,
+      inContact: this.inContact,
       pressure: this.pressure,
       cutin: this.cutin,
     };

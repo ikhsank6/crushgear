@@ -352,8 +352,8 @@ kbd {
 .level-note { color: var(--muted); font-size: .74rem; line-height: 1.4; text-align: center; padding: 0 6px 3px; }
 
 .extras { display: flex; justify-content: flex-end; align-items: flex-end; gap: 14px; }
-.count { padding: 4px 12px; border-radius: 10px; background: rgba(10, 13, 36, .72); font: italic 900 2rem / 1.1 var(--headline); }
-.count small { color: var(--muted); font-size: 1rem; }
+.extras .count { padding: 4px 12px; border-radius: 10px; background: rgba(10, 13, 36, .72); font: italic 900 2rem / 1.1 var(--headline); }
+.extras .count small { color: var(--muted); font-size: 1rem; }
 .jurus-preview {
   display: grid;
   place-content: center;
@@ -660,6 +660,13 @@ kbd {
 .announce .announce-band > span { display: block; font: 700 clamp(1.1rem, 2.4vw, 1.7rem) / 1.2 var(--headline); text-transform: uppercase; }
 .announce.count { top: 27%; }
 .announce.count strong { color: #fff; font-size: clamp(3rem, 8vw, 6rem); }
+.komando .announce.count { top: 50%; }
+.komando .count .announce-band {
+  display: inline-block;
+  background: radial-gradient(ellipse, #0c1029e6 25%, transparent 72%);
+  padding: 16px 42px;
+  text-shadow: 0 2px 4px var(--ink);
+}
 .announce.player strong { color: var(--player); }
 .announce.rival strong { color: var(--rival); }
 
@@ -878,8 +885,8 @@ select { background: var(--panel-2); color: var(--text); border: 2px solid var(-
   .levels span { font-size: .95rem; }
   .level-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .extras { gap: 10px; }
-  .count { font-size: 1.2rem; padding: 2px 8px; }
-  .count small { font-size: .75rem; }
+  .extras .count { font-size: 1.2rem; padding: 2px 8px; }
+  .extras .count small { font-size: .75rem; }
   .jurus-preview { grid-auto-flow: column; align-items: center; width: auto; min-height: 46px; padding: 4px 14px 4px 6px; gap: 8px; border-radius: 12px; font-size: 1rem; rotate: 0deg; box-shadow: -8px 4px 0 -3px rgba(255, 255, 255, .45); }
   .jurus-preview .jurus-badge { width: 34px; height: 34px; border-radius: 9px; font-size: 1.15rem; }
   .launch { width: min(100%, 250px); }
@@ -983,7 +990,7 @@ select { background: var(--panel-2); color: var(--text); border: 2px solid var(-
   .level-box { grid-area: level; justify-self: center; align-self: auto; padding: 3px; }
   .level-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .extras { grid-area: extras; align-items: center; justify-content: center; }
-  .count { display: none; }
+  .extras .count { display: none; }
   .jurus-preview { grid-auto-flow: column; align-items: center; width: auto; min-height: 52px; padding: 4px 14px 4px 6px; gap: 8px; rotate: 0deg; box-shadow: none; border-radius: 12px; font-size: 1rem; white-space: nowrap; }
   .jurus-preview .jurus-badge { width: 36px; height: 36px; border-radius: 9px; font-size: 1.2rem; }
   .launch { grid-area: launch; align-self: center; width: 100%; }

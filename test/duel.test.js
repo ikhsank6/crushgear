@@ -336,3 +336,19 @@ test('a jurus finishes off a gear that is near the wall', t => {
   run(duel, summonFrames + 40);
   assert.deepEqual(duel.rounds[0], { winner: 'player', reason: 'ringout' });
 });
+
+test('arena grinding follows physical contact even during the impact cooldown', t => {
+  const duel = new Duel('lincah', 'genta', () => {});
+  t.after(() => duel.free());
+  duel.launch();
+  const move = x => {
+    duel.player.body.setTranslation({ x, y: 0, z: 0 }, true);
+    duel.rival.body.setTranslation({ x: 0, y: 0, z: 0 }, true);
+    duel.hitCooldown = 0.4;
+    run(duel, 1);
+    return duel.view.inContact;
+  };
+  assert.equal(move(-6), false);
+  assert.equal(move(-2), true);
+  assert.equal(move(-6), false);
+});
