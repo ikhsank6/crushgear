@@ -1,6 +1,4 @@
-import { gearIds } from './config.js';
-
-export const CORE_SOUND_FILES = {
+export const SOUND_FILES = {
   count: 'count.wav',
   go: 'go.wav',
   select: 'select.wav',
@@ -23,21 +21,11 @@ export const CORE_SOUND_FILES = {
   wall_2: 'wall_2.mp3',
   burst: 'burst.mp3',
   guard: 'guard.mp3',
-  gear_motor: 'gear_motor.mp3',
-  gear_grind: 'gear_grind.mp3',
+  gear_motor: 'gear_motor.wav',
+  gear_grind: 'gear_grind.wav',
   gear_launch: 'gear_launch.mp3',
   home_bgm: 'home_bgm.mp3',
 };
-
-const shoutFiles = {};
-for (const id of gearIds) {
-  shoutFiles[`shout_${id}`] = `shout_${id}.mp3`;
-  for (const rivalId of gearIds) {
-    if (rivalId !== id) shoutFiles[`shout_${id}_vs_${rivalId}`] = `shout_${id}_vs_${rivalId}.mp3`;
-  }
-}
-
-export const SOUND_FILES = { ...CORE_SOUND_FILES, ...shoutFiles };
 
 const assetUrl = id => {
   const base = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL ? import.meta.env.BASE_URL : './';
@@ -45,8 +33,9 @@ const assetUrl = id => {
   return `${base}audio/${SOUND_FILES[id]}${version ? `?v=${version}` : ''}`;
 };
 
-// Semua sampel benturan sudah dinormalisasi puncak ke ~0 dB lewat ffmpeg.
-const sampleGain = {};
+// Puncak semua sampel sudah ~0 dB, tetapi kekerasan yang terdengar berbeda sampai belasan dB.
+// Angka ini menyetarakan varian (diukur dengan ffmpeg ebur128, momentary) dan menonjolkan hantaman berat.
+const sampleGain = { impact_1: 1.7, impact_2: 1.1, impact_3: 0.65, impact_heavy: 2, wall_1: 0.47 };
 
 const recipes = {
   count: { level: 0.56, files: ['count'], fallback: [740, 680, 0.11, 'sine', 0.16] },
@@ -76,10 +65,11 @@ const recipes = {
   jurus: { level: 0.48, files: ['jurus'], fallback: [260, 1040, 0.48, 'sawtooth', 0.14] },
   strike: { level: 0.56, files: ['strike'], fallback: [520, 95, 0.42, 'square', 0.14] },
   burst: { level: 0.68, files: ['burst'], fallback: [115, 26, 0.75, 'sawtooth', 0.22] },
-  arena_bgm: { level: 0.34, files: ['arena_bgm'] },
+  arena_bgm: { level: 0.14, files: ['arena_bgm'] },
   clash_steel: { level: 0.78, pitchSpread: 0.1, files: ['clash_steel'] },
-  gear_motor: { level: 0.28, files: ['gear_motor'] },
-  gear_grind: { level: 0.4, files: ['gear_grind'] },
+  // Suara gear di arena adalah bunyi utama: motor di atas musik, gesekan saat adu di atas motor.
+  gear_motor: { level: 0.57, files: ['gear_motor'] },
+  gear_grind: { level: 0.95, files: ['gear_grind'] },
   gear_launch: { level: 0.72, files: ['gear_launch'] },
   round: { level: 0.72, files: ['round'], fallback: [520, 780, 0.36, 'triangle', 0.16] },
   finish: { level: 0.82, files: ['finish'], fallback: [523, 1046, 0.55, 'triangle', 0.18] },
@@ -93,8 +83,6 @@ export class Sound {
     this.volume = 0.55;
     this.context = null;
     this.output = null;
-    this.voiceOutput = null;
-    this.sfxBus = null;
     this.buffers = new Map();
     this.loading = null;
     this.lastPlayed = {};
@@ -119,11 +107,8 @@ export class Sound {
     const context = this.context;
     if (!context?.createDynamicsCompressor) {
       this.output = context?.destination ?? null;
-      this.voiceOutput = this.output;
-      this.sfxBus = null;
       return;
     }
-    // Jalur SFX lewat bus terpisah supaya bisa otomatis dikecilkan (ducking) saat pilot berteriak.
     const limiter = context.createDynamicsCompressor();
     limiter.threshold.value = -9;
     limiter.knee.value = 12;
@@ -131,27 +116,7 @@ export class Sound {
     limiter.attack.value = 0.003;
     limiter.release.value = 0.13;
     limiter.connect(context.destination);
-
-    const sfxBus = context.createGain ? context.createGain() : null;
-    if (sfxBus) {
-      sfxBus.gain.value = 1;
-      sfxBus.connect(limiter);
-      this.sfxBus = sfxBus;
-      this.output = sfxBus;
-    } else {
-      this.sfxBus = null;
-      this.output = limiter;
-    }
-
-    // Jalur vokal terpisah agar teriakan jurus selalu lebih menonjol daripada ledakan/tabrakan.
-    this.voiceOutput = context.destination;
-  }
-
-  duckSfx(active) {
-    const bus = this.sfxBus;
-    const context = this.context;
-    if (!bus?.gain?.setTargetAtTime || !context) return;
-    bus.gain.setTargetAtTime(active ? 0.36 : 1, context.currentTime, active ? 0.03 : 0.18);
+    this.output = limiter;
   }
 
   loadFile(id) {
@@ -178,15 +143,8 @@ export class Sound {
     if (!this.context?.decodeAudioData || typeof fetch !== 'function') return null;
     if (priority.length) return Promise.allSettled(priority.map(id => this.loadFile(id)));
     if (this.loading) return this.loading;
-    // Muat inti SFX, musik garasi, dan preview teriakan dulu; klip _vs_ dimuat saat duel dimulai.
-    const initial = [...Object.keys(CORE_SOUND_FILES), ...gearIds.map(id => `shout_${id}`)];
-    this.loading = Promise.allSettled(initial.map(id => this.loadFile(id)));
+    this.loading = Promise.allSettled(SOUND_IDS.map(id => this.loadFile(id)));
     return this.loading;
-  }
-
-  preloadMatch(playerId, rivalId) {
-    if (!playerId || !rivalId) return null;
-    return this.preload([`shout_${playerId}_vs_${rivalId}`, `shout_${rivalId}_vs_${playerId}`]);
   }
 
   stop(kind) {
@@ -308,42 +266,6 @@ export class Sound {
     this.stopLoop('gear_grind');
   }
 
-  // Teriakan karakter anime ElevenLabs: "Ayo <Gear>! <Jurus>, kalahkan <Lawan>!" tanpa fallback robotik.
-  shout(pilotId, targetId = null) {
-    if (this.volume <= 0 || !pilotId) return false;
-    const matchKey = targetId && targetId !== pilotId ? `shout_${pilotId}_vs_${targetId}` : null;
-    const fallbackKey = `shout_${pilotId}`;
-    const buffer = (matchKey && this.buffers.get(matchKey)) || this.buffers.get(fallbackKey);
-    const context = this.context;
-    if (!buffer) {
-      if (matchKey) this.loadFile(matchKey);
-      this.loadFile(fallbackKey);
-      return false;
-    }
-    if (context?.state !== 'running' || !context.createBufferSource) return false;
-    this.stopShout();
-    this.duckSfx(true);
-    const source = context.createBufferSource();
-    const gain = context.createGain();
-    source.buffer = buffer;
-    gain.gain.setValueAtTime(Math.min(1.85, this.volume * 1.9), context.currentTime);
-    source.connect(gain).connect(this.voiceOutput ?? context.destination);
-    source.onended = () => {
-      if (this.active.get('shout') === source) {
-        this.active.delete('shout');
-        this.duckSfx(false);
-      }
-    };
-    this.active.set('shout', source);
-    source.start(context.currentTime);
-    return true;
-  }
-
-  stopShout() {
-    this.stop('shout');
-    this.duckSfx(false);
-  }
-
   pickFile(kind, recipe, strength) {
     if (recipe.heavy && strength >= (recipe.heavyAt ?? 0.62) && this.buffers.has(recipe.heavy)) {
       return recipe.heavy;
@@ -384,7 +306,7 @@ export class Sound {
         const weight = kind === 'impact' ? 1.07 - power * 0.14 : 1;
         source.playbackRate.value = weight + (Math.random() * 2 - 1) * recipe.pitchSpread;
       }
-      gain.gain.setValueAtTime(gainLevel * (sampleGain[file] ?? 1), time);
+      gain.gain.setValueAtTime(Math.min(1, gainLevel * (sampleGain[file] ?? 1)), time);
       source.connect(gain).connect(destination);
       source.start(time);
       return;

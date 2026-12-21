@@ -101,7 +101,7 @@ defineExpose({ open });
           <div><dt>Jeda</dt><dd><kbd>Esc</kbd></dd></div>
         </dl>
         <p class="muted">Gear melaju otomatis. Pilih gerakan lalu level sebelum waktu habis. TP membayar serangan dan pulih setiap giliran. Level 1 gratis. Di ponsel ketuk tombol di arena.</p>
-        <p class="muted">Hindari Dash, tahan Spin atau jurus, atau balas serangan biasa dengan memilih level. Saat beradu, tekan tombol adu kuat terus-menerus sampai menang!</p>
+        <p class="muted">Hindari Dash, tahan Spin atau jurus, atau balas serangan biasa dengan memilih level. Saat adu kuat, ketuk cepat di bagian mana pun pada bilah bawah atau tekan Spasi berulang. Biru milikmu. Angka emas menunjukkan bonus level serangan.</p>
         <p class="muted">Stik standar memakai tombol arah, ○ × □ △ untuk Lv.1–4, ○ saat adu kuat, R1 untuk jurus, dan Start untuk jeda.</p>
         <p class="muted">Habiskan HP lawan atau ungguli HP-nya saat waktu habis. Menangkan dua ronde. Mode Klasik tersedia di Pengaturan.</p>
       </template>

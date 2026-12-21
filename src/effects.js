@@ -112,8 +112,8 @@ function makeAura() {
   root.add(flames, ...rings, dome, bolts);
 
   const trailGeometry = new THREE.BufferGeometry();
-  trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TRAIL - 1) * 18), 3));
-  trailGeometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array((TRAIL - 1) * 18), 3));
+  trailGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((TRAIL - 1) * 36), 3));
+  trailGeometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array((TRAIL - 1) * 36), 3));
   const trail = new THREE.Mesh(trailGeometry, glow(0xffffff, 0.75, { vertexColors: true }));
   trail.frustumCulled = false;
 
@@ -145,32 +145,41 @@ function scatterBolts(mesh, radius, height) {
   mesh.geometry.attributes.position.needsUpdate = true;
 }
 
-function drawTrail(mesh, history, tint) {
-  const position = mesh.geometry.attributes.position.array;
-  const color = mesh.geometry.attributes.color.array;
-  position.fill(0);
-  color.fill(0);
-  for (let i = 0; i + 1 < history.length; i++) {
-    const a = history[i];
-    const b = history[i + 1];
-    const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    const sideX = (b.z - a.z) / length * 1.1;
-    const sideZ = -(b.x - a.x) / length * 1.1;
-    const fade = index => Math.max(0, 1 - index / (TRAIL - 1));
-    const corners = [
-      [a.x + sideX * fade(i), a.z + sideZ * fade(i), fade(i)],
-      [a.x - sideX * fade(i), a.z - sideZ * fade(i), fade(i)],
-      [b.x + sideX * fade(i + 1), b.z + sideZ * fade(i + 1), fade(i + 1)],
-      [b.x - sideX * fade(i + 1), b.z - sideZ * fade(i + 1), fade(i + 1)],
-    ];
-    [0, 1, 2, 2, 1, 3].forEach((corner, k) => {
-      const [x, z, strength] = corners[corner];
-      position.set([x, 0.3, z], i * 18 + k * 3);
-      color.set([tint.r * strength, tint.g * strength, tint.b * strength], i * 18 + k * 3);
-    });
+// Dua pita menempel pada lintasan roda. Umur sampel dalam detik menjaga panjang
+// jejak saat layar lawan dan pemain berjalan pada laju frame yang berbeda.
+function updateTrail(aura, car, dt, enabled, fast) {
+  const { history, trail, tint } = aura;
+  if (!enabled) history.length = 0;
+  else if (dt > 0) {
+    for (const mark of history) mark.age += dt;
+    while (history.at(-1)?.age > .18) history.pop();
+    const last = history[0];
+    if (!last || Math.hypot(car.x - last.x, car.z - last.z) > .08) {
+      const yaw = car.heading ?? car.yaw;
+      history.unshift({ x: car.x, z: car.z, y: (car.lift ?? 0) + .14, age: 0,
+        dx: Math.cos(yaw), dz: -Math.sin(yaw) });
+      if (history.length > TRAIL) history.pop();
+    }
   }
-  mesh.geometry.attributes.position.needsUpdate = true;
-  mesh.geometry.attributes.color.needsUpdate = true;
+  trail.visible = history.length > 1;
+  if (!trail.visible) return;
+  const { position, color } = trail.geometry.attributes;
+  let n = 0;
+  for (let i = 1; i < history.length; i++) {
+    for (const side of [-1, 1]) {
+      for (const k of [0, 1, 2, 2, 1, 3]) {
+        const mark = history[i - 1 + (k >> 1)];
+        const fade = 1 - mark.age / .18;
+        const edge = k % 2;
+        const width = side * (.75 - edge * (fast ? .51 : .2) * fade);
+        position.setXYZ(n, mark.x + mark.dx * width, mark.y + (1 - edge) * .09, mark.z + mark.dz * width);
+        const light = fade * (edge ? .06 : fast ? 1.5 : .66);
+        color.setXYZ(n++, tint.r * light, tint.g * light, tint.b * light);
+      }
+    }
+  }
+  trail.geometry.setDrawRange(0, n);
+  position.needsUpdate = color.needsUpdate = true;
 }
 
 export class JurusEffects {
@@ -199,15 +208,15 @@ export class JurusEffects {
   }
 
   // `casting` benar selama cut-in gear ini. `calm` = pengaturan kurangi efek gerak.
-  update(dt, index, car, { casting, hushed, camera, calm }) {
+  update(dt, index, car, { casting, hushed, camera, calm, racing }) {
     const aura = this.auras[index];
     // `hushed`: gear lain sedang cut-in, jadi aura gear ini disembunyikan dulu.
     const active = car.fall === 0 && !hushed && (casting || car.jurusTime > 0);
     aura.root.visible = aura.emblem.visible = active;
-    aura.trail.visible = active && !casting && !calm;
+    const fast = active || car.boostTime > 0 || car.spinTrail > 0;
+    updateTrail(aura, car, dt, (racing || fast) && !casting && !hushed && !calm && car.fall === 0, fast);
     if (!active) {
       aura.age = 0;
-      aura.history.length = 0;
       return;
     }
     aura.age += dt;
@@ -242,14 +251,6 @@ export class JurusEffects {
     aura.emblem.position.set(car.x + awayX * back, casting ? 0.7 : 2.6, car.z + awayZ * back);
     aura.emblem.scale.setScalar((casting ? 1 : 0.7) * grow);
     aura.emblem.material.opacity = casting ? 0.65 : 0.35;
-
-    if (casting) {
-      aura.history.length = 0;
-    } else if (dt > 0) {
-      aura.history.unshift({ x: car.x, z: car.z });
-      aura.history.length = Math.min(aura.history.length, TRAIL);
-    }
-    drawTrail(aura.trail, aura.history, aura.tint);
   }
 
   // Benturan biasa memercikkan petir; benturan jurus menambah ledakan cahaya dan gelombang kejut.

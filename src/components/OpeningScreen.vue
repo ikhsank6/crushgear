@@ -90,7 +90,7 @@ onUnmounted(() => {
   place-items: center;
   overflow: hidden;
   isolation: isolate;
-  background: radial-gradient(ellipse at 50% 80%, #6a1e11, #140508 65%, #090507);
+  background: var(--ink);
 }
 
 .opening-arena {
@@ -100,7 +100,7 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 63%;
+  object-position: center;
   animation: arena-reveal var(--opening-duration) ease-out both;
 }
 
@@ -108,7 +108,8 @@ onUnmounted(() => {
   position: absolute;
   z-index: -2;
   inset: 0;
-  background: linear-gradient(180deg, #09050822, transparent 45%, #09050810 72%, #090508d9 100%);
+  background: radial-gradient(ellipse at 50% 50%, transparent 35%, #040a23a6 100%),
+    linear-gradient(#050a2255, transparent 65%, #050a22a6);
   content: "";
 }
 

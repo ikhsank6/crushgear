@@ -162,7 +162,6 @@ export function useGame(showOpening = false) {
     if (!state.ready) return;
     sound.unlock();
     sound.play('jurus');
-    sound.shout(state.selected);
     graphics.previewJurus(gears[state.selected].color);
   }
 
@@ -293,7 +292,6 @@ export function useGame(showOpening = false) {
     sound.stopLoop('home_bgm');
     state.musicPlaying = false;
     sound.unlock();
-    sound.preloadMatch(...state.pair);
     resetInput();
     duel?.free?.();
     const [player, rival] = state.pair;
@@ -307,17 +305,12 @@ export function useGame(showOpening = false) {
         if (!network) slow = duel instanceof CommandDuel ? 0.19 : 0.55;
       }
       if (kind === 'finish') {
-        sound.stopShout();
         sound.stopArenaLoops();
         sound.play('finish');
         finish(matchId);
       } else if (kind === 'go') {
         sound.play('go');
         sound.play('gear_launch', 0.95);
-      } else if (kind === 'jurus') {
-        sound.play('jurus');
-        const target = data.id === player ? rival : player;
-        sound.shout(data.id, target);
       } else if (kind === 'impact' && data.jurus) sound.play(data.guarded ? 'guard' : 'burst');
       else sound.play(kind, kind === 'impact' ? 0.5 + data.strength * 0.5 : 1);
     };
@@ -355,7 +348,6 @@ export function useGame(showOpening = false) {
   function goGarage() {
     lan.leave();
     state.names = null;
-    sound.stopShout();
     sound.stopArenaLoops();
     prevPlayerPos = null;
     resetInput();

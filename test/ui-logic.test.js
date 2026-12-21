@@ -422,23 +422,6 @@ test('every sound effect ships as a valid wav or mp3 file and picks dynamic clas
   sound.play('impact', 0.9);
   assert.equal(played[2], 'impact_heavy', 'switches to heavy clash on strong hits');
 
-  // Teriakan duel memilih klip matchup spesifik "Ayo <Gear>! <Jurus>, kalahkan <Lawan>!"
-  sound.buffers.set('shout_lincah', { id: 'shout_lincah' });
-  sound.buffers.set('shout_lincah_vs_tyrex', { id: 'shout_lincah_vs_tyrex' });
-  const shouted = [];
-  sound.context.createBufferSource = () => {
-    const node = {
-      buffer: null,
-      connect: () => ({ gain: { setValueAtTime() {} }, connect: () => {} }),
-      start() { shouted.push(node.buffer.id); },
-      stop() {},
-      onended: null,
-    };
-    return node;
-  };
-  sound.shout('lincah', 'tyrex');
-  sound.shout('lincah', 'onyx');
-  assert.deepEqual(shouted, ['shout_lincah_vs_tyrex', 'shout_lincah']);
 });
 
 test('the stadium floor is drawn before glow effects, so it cannot paint over them', () => {

@@ -350,5 +350,7 @@ test('arena grinding follows physical contact even during the impact cooldown', 
   };
   assert.equal(move(-6), false);
   assert.equal(move(-2), true);
+  assert.ok(Number.isFinite(duel.view.contact.x + duel.view.contact.z));
   assert.equal(move(-6), false);
+  assert.equal(duel.view.contact, null);
 });

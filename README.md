@@ -39,6 +39,10 @@ Jalankan `npm run lan` di satu komputer, lalu buka alamat jaringan yang muncul (
 
 Duel memakai mode Komando. Pemain bergantian menyerang lebih dulu, jeda berlaku untuk kedua layar, dan ruang ditutup kalau salah satu pemain keluar. Mode ini butuh server dari `npm run lan` (atau `npm run dev` / `npm run preview`), jadi tidak jalan di situs statis seperti GitHub Pages.
 
+## Arena hanggar
+
+[Lihat pratinjau duel Phoenix dan Tyrex](docs/arena-hangar.mp4). Di mode Komando, gear berakselerasi di lintasan lurus dan melambat saat menikung. Saat [adu kuat](docs/adu-kuat.jpg), tekan Spasi berulang atau ketuk bagian mana pun di bilah bawah. Biru milikmu, merah milik lawan. Tiap selisih satu level serangan memberi bonus tekanan 1,5 kepada gear dengan level lebih tinggi. Di mode Klasik, gear mulai dari dua marka panah. Aktifkan **Kurangi efek gerak** di pengaturan untuk mematikan jejak roda, kilat benturan, dan goyangan kamera.
+
 ## Gear
 
 Garasi berisi delapan gear, yaitu Skyfang, [Black Skyfang](docs/black-skyfang.png), Vortex, Raijin, Phoenix, Tyrex, Mantis, dan Onyx. Di garasi dan arena, pedang dan tombak bergerak maju mundur, bor dan gergaji berputar, serta capit dan rahang membuka dan menutup. Dua rol depan Onyx berputar mengikuti gerakan tombak. Ukuran tabrakan tetap sama selama animasi. Kalau **kurangi gerak** aktif, senjata diam.

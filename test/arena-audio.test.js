@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Sound } from '../src/audio.js';
+import { readFileSync } from 'node:fs';
+import { Sound, SOUND_FILES } from '../src/audio.js';
 
 function setup() {
   const sound = new Sound();
@@ -53,4 +54,51 @@ test('the metallic layer follows the same cooldown as the main impact', () => {
   sound.play('impact', 1);
   sound.play('impact', 1);
   assert.deepEqual(played.sort(), ['clash_steel', 'impact_heavy']);
+});
+
+function mixer(volume) {
+  const sound = new Sound();
+  const started = [];
+  sound.volume = volume;
+  sound.context = {
+    state: 'running', currentTime: 1, destination: {},
+    createGain: () => {
+      const gain = { setValueAtTime(value) { this.value = value; }, setTargetAtTime() {} };
+      return { gain, connect() {} };
+    },
+    createBufferSource: () => ({
+      playbackRate: { value: 1 },
+      connect(node) { this.node = node; return node; },
+      start(when, offset = 0) { started.push({ id: this.buffer.id, gain: this.node.gain.value, offset }); },
+      stop() {},
+    }),
+  };
+  return { sound, started };
+}
+
+test('loud and quiet hit samples are levelled against each other', () => {
+  const hit = (kind, id, strength, volume = 0.55) => {
+    const { sound, started } = mixer(volume);
+    sound.buffers.set(id, { id });
+    sound.play(kind, strength);
+    return started.find(entry => entry.id === id).gain;
+  };
+  assert.ok(hit('wall', 'wall_1', 1) < hit('wall', 'wall_2', 1) * 0.6, 'wall_1 is 6 dB hotter on disk');
+  assert.ok(hit('impact', 'impact_3', 0.7) < hit('impact', 'impact_1', 0.7) * 0.5, 'impact_3 is 9 dB hotter on disk');
+  assert.ok(hit('impact', 'impact_heavy', 1) > hit('impact', 'impact_2', 0.7) * 1.8, 'a heavy hit lands clearly above a normal one');
+  for (const id of ['impact_heavy', 'impact_1']) assert.ok(hit('impact', id, 1, 1) <= 1, `${id} stays within full scale`);
+});
+
+test('the friction loops have no dropout or fade that would be heard on every repeat', () => {
+  for (const id of ['gear_motor', 'gear_grind']) {
+    assert.match(SOUND_FILES[id], /\.wav$/, `${id} is wav, so the loop has no encoder padding`);
+    const bytes = readFileSync(new URL(`../public/audio/${SOUND_FILES[id]}`, import.meta.url));
+    const samples = new Int16Array(bytes.buffer.slice(bytes.byteOffset + 44, bytes.byteOffset + bytes.length));
+    const rms = (from, to) => Math.sqrt(samples.subarray(from, to).reduce((sum, value) => sum + value * value, 0) / (to - from));
+    const overall = rms(0, samples.length);
+    for (let at = 0; at + 4410 <= samples.length; at += 4410) {
+      const drop = 20 * Math.log10(rms(at, at + 4410) / overall);
+      assert.ok(drop > -8, `${id} drops ${drop.toFixed(1)} dB at ${(at / 44100).toFixed(1)} s`);
+    }
+  }
 });

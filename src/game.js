@@ -113,8 +113,8 @@ function driveCar(car, { steer, boost }, target, plan, onEvent) {
   }
   car.lastBoost = boost;
 
-  forward += spec.acceleration * style.push * STEP;
-  const topSpeed = spec.speed + style.top + spec.boost * (car.boostTime / 0.42);
+  forward += spec.acceleration * 1.27 * style.push * STEP;
+  const topSpeed = spec.speed * 1.14 + style.top + spec.boost * (car.boostTime / 0.42);
   forward = clamp(forward, -4.5, topSpeed) * Math.exp(-0.17 * STEP);
   side *= Math.exp(-style.grip * STEP);
   car.speed = forward;
@@ -167,7 +167,7 @@ function rivalInput(ai, player, time, level) {
   const gap = Math.hypot(dx, dz) - ai.spec.front - player.spec.front;
   return {
     steer: 0,
-    boost: facing < 0.3 && gap > 0 && gap < level.reach && Math.sin(time * 2.4) > level.eager,
+    boost: facing < 0.38 && gap > 0 && gap < level.reach * 1.18 && Math.sin(time * 2.4) > level.eager - 0.15,
     special: ai.meter >= 100 && gap < 6,
   };
 }
@@ -194,8 +194,8 @@ export class Duel {
       this.world.removeRigidBody(this.rival.body);
     }
     const direction = this.rounds.length % 2 === 0 ? 1 : -1;
-    this.player = createCar(this.world, this.ids[0], -4.9 * direction, 0, direction * Math.PI / 2);
-    this.rival = createCar(this.world, this.ids[1], 4.9 * direction, 0, -direction * Math.PI / 2,
+    this.player = createCar(this.world, this.ids[0], -7.3 * direction, 0, direction * Math.PI / 2);
+    this.rival = createCar(this.world, this.ids[1], 7.3 * direction, 0, -direction * Math.PI / 2,
       RIVAL_LAUNCH[this.rounds.length]);
     this.remaining = ROUND_SECONDS;
     this.countdown = 3;
@@ -308,7 +308,11 @@ export class Duel {
     // Gesekan tetap terdengar saat gear saling menekan di sela dua hantaman.
     this.inContact = false;
     this.world.contactPair(this.player.collider, this.rival.collider, manifold => {
-      if (manifold.numSolverContacts() > 0) this.inContact = true;
+      if (manifold.numSolverContacts() > 0) {
+        this.inContact = true;
+        const point = manifold.solverContactPoint(0);
+        this.contact = point ? { x: point.x, z: point.z } : { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2 };
+      }
     });
     if (!this.inContact || this.hitCooldown > 0) return;
     const distance = Math.hypot(r.x - p.x, r.z - p.z);
@@ -343,7 +347,7 @@ export class Duel {
       car.launched = EJECT.window + (PRESSURE.window - EJECT.window) * this.pressure;
     }
     this.hitCooldown = 0.43;
-    this.onEvent('impact', { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, strength: Math.min(1, impact / 18), jurus: null });
+    this.onEvent('impact', { ...this.contact, strength: Math.min(1, impact / 18), jurus: null });
   }
 
   // Duel berhenti selama roh muncul. `casters` berisi sisi yang memanggil.
@@ -404,7 +408,7 @@ export class Duel {
       remaining: this.remaining, round: Math.min(3, this.rounds.length + Number(this.phase !== 'break' && this.phase !== 'finished')),
       score: this.score ?? matchResult(this.rounds), rounds: this.rounds,
       phase: this.phase,
-      inContact: this.inContact,
+      inContact: this.inContact, contact: this.inContact ? this.contact : null,
       pressure: this.pressure,
       cutin: this.cutin,
     };

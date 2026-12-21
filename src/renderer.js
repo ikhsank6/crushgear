@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gears, gearIds } from './config.js';
 import { ARENA_SCALE } from './command-motion.js';
+import { keepInsideHangar, makeHangar, paintDeck } from './hangar.js';
 import { makeArenaFx } from './arena-fx.js';
 import { makeStageFx } from './garage-stage.js';
 import { GARAGE_SPIN_RATE, moveWeapons, weaponNodes } from './weapons.js';
@@ -46,9 +47,6 @@ export function battleFrame(player, rival, aspect, calm) {
   };
 }
 
-// Lantai arena diberi warna lebih pekat supaya gear menonjol.
-const arenaColors = { 'Ring floor': 0x090f34, 'Ring infield': 0x0f1648, 'Ring base': 0x060820 };
-
 // Buang segitiga yang menjulang di atas `height`, dipakai untuk menghapus tiang di atas ring.
 export function trimAbove(geometry, height) {
   const position = geometry.getAttribute('position');
@@ -66,33 +64,14 @@ export function makeStadium() {
   const group = new THREE.Group();
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(46, 64),
-    new THREE.MeshBasicMaterial({ color: 0x0b0d26, transparent: true, opacity: 0.92 }),
+    new THREE.MeshBasicMaterial({ color: 0x111723, transparent: true, opacity: 0.92 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -1.1;
   // Digambar lebih dulu daripada pendar jurus yang tidak menulis depth, supaya tidak menimpanya.
   ground.renderOrder = -1;
   group.add(ground);
-  // Lampu penonton berderet mengelilingi ring.
-  const colors = [0xffc61a, 0xffffff, 0x37b6ff, 0xff5a4d].map(value => new THREE.Color(value));
-  const positions = [];
-  const tints = [];
-  for (let row = 0; row < 5; row++) {
-    const radius = 10 + row * 1.7;
-    for (let index = 0; index < 96; index++) {
-      const angle = (index + (row % 2) / 2) / 96 * Math.PI * 2;
-      const x = Math.sin(angle) * radius;
-      positions.push(x + Math.sign(x) * 4.5, -0.7 + row * 0.35, Math.cos(angle) * radius);
-      const tint = colors[(index * 7 + row * 3) % colors.length];
-      tints.push(tint.r, tint.g, tint.b);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3));
-  group.add(new THREE.Points(geometry, new THREE.PointsMaterial({
-    size: 0.26, vertexColors: true, transparent: true, opacity: 0.75,
-  })));
+  group.add(makeHangar());
   return group;
 }
 
@@ -112,7 +91,7 @@ function lightScene(scene, environment, garage) {
   const main = new THREE.DirectionalLight(0xfbfaff, garage ? 1.8 : 3.1);
   main.position.set(-7, 13, 6);
   main.castShadow = true;
-  const extent = garage ? 5.5 : 14;
+  const extent = garage ? 5.5 : 18;
   Object.assign(main.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, far: 45 });
   main.shadow.mapSize.set(garage ? 1024 : 1536, garage ? 1024 : 1536);
   main.shadow.normalBias = 0.03;
@@ -175,9 +154,9 @@ function spinRibbon(sign) {
     for (let i = 0; i <= 36; i++) {
       const t = i / 36;
       const angle = blade * 2 * Math.PI / 3 - sign * t * 2.85;
-      const radius = 1.95 + 0.55 * t;
+      const radius = 1.8 + 1.03 * t;
       for (const edge of [0, 1]) {
-        const r = radius + edge * 0.26 * (1 - t);
+        const r = radius + edge * 0.42 * (1 - t);
         positions.push(r * Math.sin(angle), 0.24 + 0.36 * t + 0.18 * edge, r * Math.cos(angle));
         colors.push(1, 1, 1, (1 - t) * (edge ? 0.96 : 0.06));
       }
@@ -192,6 +171,24 @@ function spinRibbon(sign) {
   return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
     vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false,
     blending: THREE.AdditiveBlending, toneMapped: false,
+  }));
+}
+
+// Inti percikan panas di antara dua gear. Teksturnya dipakai ulang pada setiap benturan.
+function makeWeld() {
+  const data = new Uint8Array(64 * 64 * 4);
+  for (let i = 0; i < 64 * 64; i++) {
+    const x = (i % 64 - 31.5) / 32;
+    const y = (Math.floor(i / 64) - 31.5) / 32;
+    const glow = Math.max(0, 1 - Math.hypot(x * 1.8, y));
+    const ray = Math.exp(-Math.abs(y) * 42) * (1 - Math.abs(x));
+    data.set([255, 92 + 163 * glow, 15 + 221 * glow ** 3, 255 * Math.min(1, glow ** 2 * 1.8 + ray)], i * 4);
+  }
+  const map = new THREE.DataTexture(data, 64, 64);
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return new THREE.Sprite(new THREE.SpriteMaterial({
+    map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   }));
 }
 
@@ -278,6 +275,7 @@ export class Graphics {
 
     this.garage = new THREE.Scene();
     this.battle = new THREE.Scene();
+    this.battle.background = new THREE.Color(0x101622);
     this.opening = new THREE.Scene();
     lightScene(this.garage, this.environment.texture, true);
     lightScene(this.battle, this.environment.texture, false);
@@ -301,7 +299,7 @@ export class Graphics {
     this.onOpeningPass = null;
     this.follow = null;
     this.trackCamera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-    this.cutCamera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
+    this.cutCamera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
     this.acting = null;
     this.previewTime = null;
     this.mode = 'garage';
@@ -320,7 +318,7 @@ export class Graphics {
   }
 
   makeDriveSparks() {
-    const count = 96;
+    const count = 160;
     const position = new Float32Array(count * 6);
     const colors = new Float32Array(count * 6);
     const head = new THREE.Color(0xfff2c2);
@@ -425,14 +423,16 @@ export class Graphics {
       if (!child.isMesh) return;
       child.receiveShadow = true;
       if (child.material.name === 'Ring steel') trimAbove(child.geometry, 0.75);
-      const color = arenaColors[child.material.name];
-      if (color) child.material.color.setHex(color);
+      const material = child.material.name;
+      if (material === 'Ring floor') paintDeck(child);
+      else if (!['Ring base', 'Ring wall', 'Ring steel'].includes(material)) child.visible = false;
     });
     this.arenaFx = makeArenaFx();
     this.arena = new THREE.Group();
     this.arena.add(arena, makeStadium(), this.arenaFx.group);
     this.spinTrails = [spinRibbon(1), spinRibbon(-1)];
-    this.battle.add(this.arena, ...this.spinTrails);
+    this.weld = makeWeld();
+    this.battle.add(this.arena, this.weld, ...this.spinTrails);
     this.playerMark = marker(playerColor, false);
     this.rivalMark = marker(rivalColor, true);
     this.battle.add(this.playerMark, this.rivalMark);
@@ -640,7 +640,7 @@ export class Graphics {
     this.battle.add(lines);
     const velocities = Array.from({ length: count }, (_, i) => {
       const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-      const speed = (heavy ? 3.2 : 2.1) + Math.random() * (heavy ? 7.4 : 4.8);
+      const speed = (heavy ? 5.9 : 3.6) + Math.random() * (heavy ? 12.2 : 6.6);
       return [Math.sin(angle) * speed, 1.2 + Math.random() * (heavy ? 4.4 : 3), Math.cos(angle) * speed];
     });
     // Cincin gelombang kejut ganda seperti benturan intro.
@@ -734,11 +734,17 @@ export class Graphics {
       return;
     }
     this.act(dt, view);
-    if (view.command?.stage === 'clash' && !this.reducedMotion && dt > 0) {
+    this.weld.visible = Boolean(view.inContact && view.contact && !this.reducedMotion && !view.cutin);
+    if (this.weld.visible) {
+      this.weld.position.set(view.contact.x, .51, view.contact.z);
+      const flare = 1.7 + .48 * Math.sin(view.remaining * 44) + .25 * Math.cos(view.remaining * 83);
+      this.weld.scale.set(flare * 2, flare, 1);
+    }
+    if (this.weld.visible && dt > 0) {
       const { x: centerX, z: centerZ } = view.contact;
       for (let i = 0; i < Math.ceil(dt * 330); i++) {
         const a = Math.random() * Math.PI * 2;
-        const speed = 4 + Math.random() * 8;
+        const speed = 6 + Math.random() * 10;
         this.emitDriveSpark(centerX, 0.37, centerZ, Math.sin(a) * speed, 1 + Math.random() * 7, Math.cos(a) * speed, 0.12 + Math.random() * 0.15);
       }
     }
@@ -798,7 +804,8 @@ export class Graphics {
       // Lingkar berputar lawan arah penunjuk supaya terbaca sebagai pusaran.
       mark.userData.swirl.rotation.y -= dt * 14;
       const casting = view.cutin?.side === (index ? 'rival' : 'player');
-      this.effects.update(dt, index, car, { casting, hushed: Boolean(view.cutin) && !casting, camera, calm: this.reducedMotion });
+      this.effects.update(dt, index, car, { casting, hushed: Boolean(view.cutin) && !casting, camera, calm: this.reducedMotion,
+        racing: view.phase === 'live' && !view.inContact });
       const aura = this.effects.auras[index];
       aura.emblem.visible = false;
       const defense = car.action === 'guard' && (view.command?.stage === 'rush' || car.hit > 0 || view.cutin);
@@ -853,8 +860,8 @@ export class Graphics {
       renderer.setViewport(0, y, width, h);
       const angle = car.yaw - sign * (1.08 + (this.reducedMotion ? 0 : 0.15 * Math.sin(view.command.progress * Math.PI)));
       const pan = this.reducedMotion ? 0 : Math.sin(view.command.progress * Math.PI * 1.4);
-      const distance = Math.max(7.05 + pan * 0.75, 9.4 / camera.aspect);
-      camera.position.set(car.x + Math.sin(angle) * distance, 3.55, car.z + Math.cos(angle) * distance);
+      const distance = Math.max(7.7 + pan * 0.95, 9.4 / camera.aspect);
+      camera.position.set(car.x + Math.sin(angle) * distance, 4.45, car.z + Math.cos(angle) * distance);
       const lead = 0.85 + pan * 1.55;
       camera.lookAt(car.x + Math.sin(car.yaw) * lead, 0.62 - sign * 0.32, car.z + Math.cos(car.yaw) * lead);
       renderer.render(this.battle, camera);
@@ -871,11 +878,12 @@ export class Graphics {
     const gap = Math.hypot(dx, dz);
     const start = command.stage === 'launch';
     const rush = command.stage === 'rush';
-    const tilt = start ? 0.76 : rush ? 0.56 - 0.28 * command.progress : 0.28;
+    const tilt = start ? 0.82 : rush ? 0.66 - 0.36 * command.progress : 0.3;
+    const recoil = command.stage === 'recover' ? Math.sin(Math.PI * Math.min(1, command.progress * 2.7)) : 0;
     const orbit = start ? 0.55 - command.progress * 0.6 : 0.22 * Math.sin(command.progress * Math.PI);
     const azimuth = (command.dodgeAngle == null ? Math.atan2(-dz, dx) : -command.dodgeAngle) + orbit;
     const fit = (gap * 0.5 + 2.65) * 1.12 / (camera.aspect * Math.tan(battleFov * Math.PI / 360));
-    const close = command.stage === 'clash' ? 9.8 - command.progress : 9.8;
+    const close = command.stage === 'clash' ? 9.3 - command.progress : 9.3 + recoil * 2.6;
     const distance = start ? Math.max(54 - 10 * command.progress, fit * 1.5)
       : (fit + close + Math.hypot(fit - close, 2.5)) / 2;
     const shake = Math.sin(performance.now() / 19) * this.shake * 0.55;
@@ -973,11 +981,12 @@ export class Graphics {
     if (!cutin || this.reducedMotion) return this.battleCamera;
     const car = view[cutin.side];
     const other = view[cutin.side === 'player' ? 'rival' : 'player'];
-    const gap = Math.hypot(other.x - car.x, other.z - car.z) || 1;
-    const fx = (other.x - car.x) / gap;
-    const fz = (other.z - car.z) / gap;
-    // Sisi garis serang yang menghadap penonton (z positif).
-    const turn = fx >= 0 ? 1 : -1;
+    const gap = Math.hypot(other.x - car.x, other.z - car.z);
+    const fx = gap ? (other.x - car.x) / gap : 1;
+    const fz = gap ? (other.z - car.z) / gap : 0;
+    // Ambil sisi yang menghadap ke tengah agar pagar depan tidak menutupi gear.
+    const offset = fx * car.z - fz * car.x;
+    const turn = Math.abs(offset) < 0.01 ? (fx >= 0 ? 1 : -1) : -Math.sign(offset);
     const sx = -fz * turn;
     const sz = fx * turn;
     const { clientWidth: width, clientHeight: height } = this.canvas;
@@ -995,6 +1004,7 @@ export class Graphics {
       const distance = (9 + gap * 0.9) * fit;
       const shake = this.shake > 0.002 ? Math.sin(performance.now() / 20) * this.shake : 0;
       this.cutCamera.position.set(middle.x + sx * distance + shake, 4.6 + gap * 0.2, middle.z + sz * distance);
+      keepInsideHangar(this.cutCamera.position, middle, this.arena.scale.x, car, other);
       this.cutCamera.lookAt(middle);
       return this.cutCamera;
     }
@@ -1002,7 +1012,7 @@ export class Graphics {
     const since = cutin.time - SUMMON.rush;
     const drift = Math.min(1, since / SUMMON.rise);
     const close = new THREE.Vector3(
-      car.x + (fx * (7.5 - drift) + sx * (9.5 + drift)) * fit, 2.6 + drift * 0.8,
+      car.x + (fx * (7.5 - drift) + sx * (9.5 + drift)) * fit, 3.5 + drift * 0.8,
       car.z + (fz * (7.5 - drift) + sz * (9.5 + drift)) * fit);
     const closeAim = new THREE.Vector3(car.x - fx * 0.8, 3.5, car.z - fz * 0.8);
     const wide = new THREE.Vector3(
@@ -1014,6 +1024,9 @@ export class Graphics {
     // Saat roh menyerang, pemilik gear sudah menghilang: aksi kembali ke tengah layar.
     aside(1 - blend);
 
+    // Kedua ujung lintasan berada di dalam oval sehingga transisinya juga aman.
+    keepInsideHangar(close, closeAim, this.arena.scale.x, car, other);
+    keepInsideHangar(wide, wideAim, this.arena.scale.x, car, other);
     this.cutCamera.position.lerpVectors(close, wide, blend);
     this.cutCamera.lookAt(closeAim.lerp(wideAim, blend));
     return this.cutCamera;

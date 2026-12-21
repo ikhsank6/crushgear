@@ -63,17 +63,11 @@ const floorShader = `${shared}
     vec3 corner = mix(left, right, smoothstep(-2.5, 2.5, vAt.x));
     // Pendar di kaki dinding dengan cahaya yang berlari mengelilingi ring.
     float run = 0.5 + 0.5 * sin(atan(vAt.y, vAt.x) * 14.0 - time * 3.0);
-    float edge = exp(wall * 2.0) * (0.14 + 0.16 * run * run);
-    // Warna sudut menguat ke arah ujung ring.
-    float end = smoothstep(4.0, 11.0, abs(vAt.x)) * 0.035;
-    // Emblem tengah: cincin penuh dan cincin putus-putus yang berputar.
-    float radius = length(vAt);
-    float around = atan(vAt.y, vAt.x);
-    float ring = smoothstep(0.07, 0.0, abs(radius - 2.3));
-    float dashes = smoothstep(0.06, 0.0, abs(radius - 2.75)) * step(0.0, sin(around * 12.0 + time * 1.2));
-    float core = smoothstep(2.3, 0.0, radius) * 0.03;
-    float ripple = smoothstep(0.45, 0.0, abs(length(vAt - hit.xy) - hit.z * 9.0)) * spent();
-    vec3 color = corner * (edge + end + (ring + dashes) * 0.34 + core) + vec3(1.0, 0.86, 0.5) * ripple;
+    float edge = exp(wall * 5.0) * (0.018 + 0.05 * run * run);
+    float d = length(vAt - hit.xy);
+    float ripple = exp(-abs(d - hit.z * 12.0) * 10.0) * spent();
+    float flash = exp(-d * d * 0.28) * pow(spent(), 4.0);
+    vec3 color = corner * edge + vec3(1.0, 0.44, 0.09) * (ripple + flash * 1.45);
     gl_FragColor = vec4(color * dim, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -82,7 +76,7 @@ const rimShader = `${shared}
   void main() {
     float chase = pow(0.5 + 0.5 * sin(vAlong * 200.0 - time * 6.0), 6.0);
     float near = exp(-dot(vAt - hit.xy, vAt - hit.xy) * 0.16) * spent();
-    vec3 color = mix(left, right, smoothstep(-1.5, 1.5, vAt.x)) * (0.75 + 0.75 * chase);
+    vec3 color = mix(left, right, smoothstep(-1.5, 1.5, vAt.x)) * (0.45 + 0.7 * chase);
     color = mix(color, vec3(1.6, 1.45, 1.1), near);
     gl_FragColor = vec4(color * mix(0.45, 1.0, dim), 1.0);
     #include <colorspace_fragment>
@@ -110,7 +104,7 @@ function makeBeam(color) {
   for (let i = 0; i < position.count; i++) colors.set([1, 1, 1, Math.max(0, 1 - position.getY(i) / 9) ** 1.6], i * 4);
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4));
   return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-    color, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.34,
+    color, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.08,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
   }));
 }
@@ -133,7 +127,7 @@ export function makeArenaFx() {
   floor.name = 'ring-light';
   floor.position.y = 0.04;
 
-  const rim = new THREE.Mesh(new THREE.TubeGeometry(new Stadium(WALL, 0.62), 240, 0.09, 8, true), shader(rimShader));
+  const rim = new THREE.Mesh(new THREE.TubeGeometry(new Stadium(WALL, 0.68), 240, 0.026, 8, true), shader(rimShader));
   rim.name = 'rim-light';
 
   const beams = [[-15, -5, PLAYER], [-8, -10, PLAYER], [8, -10, RIVAL], [15, -5, RIVAL]].map(([x, z, color], index) => {
@@ -181,7 +175,7 @@ export function makeArenaFx() {
     },
     pose(dt, { calm = false, dim = 1 }) {
       uniforms.dim.value = dim;
-      for (const beam of beams) beam.material.opacity = 0.34 * dim;
+      for (const beam of beams) beam.material.opacity = 0.08 * dim;
       flashes.visible = !calm;
       if (calm) {
         uniforms.time.value = 0;

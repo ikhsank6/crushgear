@@ -143,3 +143,20 @@ test('LAN room requires a valid PIN, two ready players, shared pause and closes 
   c.send(JSON.stringify(join));
   assert.match((await receive(c, 'error')).message, /PIN/);
 });
+
+test('LAN clash moves the contact point toward the player losing the push', () => {
+  const drive = pressing => {
+    const duel = match();
+    duel.command(0, 2, duel.turn);
+    duel.command(1, 2, duel.turn);
+    advance(duel, 'clash');
+    for (let i = 0; i < 30; i++) {
+      if (i % 5 === 0) duel.command(pressing, 'press', duel.turn);
+      duel.step();
+    }
+    const { normal, center, contact } = duel.path;
+    assert.deepEqual(duel.viewFor(0).contact, duel.viewFor(1).contact);
+    return (contact.x - center.x) * normal.x + (contact.z - center.z) * normal.z;
+  };
+  assert.ok(drive(0) - drive(1) > 1.5);
+});

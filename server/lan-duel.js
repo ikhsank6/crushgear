@@ -20,6 +20,7 @@ export class LanDuel extends CommandDuel {
     if (this.phase !== 'live' || turn !== this.turn) return false;
     if (this.stageName === 'clash' && key === 'press') {
       this.presses[index]++;
+      this.clashPower = this.clashBonus + this.presses[0] - this.presses[1];
       this.pressed = true;
       return true;
     }

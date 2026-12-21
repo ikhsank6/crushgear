@@ -42,3 +42,21 @@ test('the arena dims during a jurus cut-in and holds still with reduced motion',
   assert.ok(age(still) >= RIPPLE_TIME, 'no ripple');
   assert.equal(part(still, 'camera-flashes').visible, false);
 });
+
+test('wheel streaks follow moving gears and disappear on contact or reduced motion', async () => {
+  const { JurusEffects } = await import('../src/effects.js');
+  const { Scene } = await import('three');
+  const fx = new JurusEffects(new Scene());
+  fx.setup(['phoenix', 'tyrex']);
+  const tick = (x, racing = true, calm = false) => {
+    fx.update(1 / 60, 0, { x, z: 0, yaw: Math.PI / 2, fall: 0 }, { racing, calm });
+    return fx.auras[0].trail.visible;
+  };
+  assert.equal(tick(0), false);
+  assert.equal(tick(.3), true);
+  assert.equal(fx.auras[0].trail.geometry.drawRange.count, 12);
+  assert.equal(tick(.5, false), false);
+  tick(.8);
+  assert.equal(tick(1), true);
+  assert.equal(tick(1.3, true, true), false);
+});

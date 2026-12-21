@@ -166,12 +166,12 @@ kbd {
   gap: 8px 14px;
   padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   overflow: hidden;
-  /* Langit senja sewarna gear: gelap di atas untuk teks, terang di bawah seperti lantai studio. */
+  /* Satu render hanggar untuk intro dan garasi. Pendar di belakang podium mengikuti gear. */
   background:
-    radial-gradient(ellipse 48% 24% at 6% 104%, rgba(255, 255, 255, .6), transparent 70%),
-    radial-gradient(ellipse 44% 20% at 96% 106%, rgba(255, 255, 255, .55), transparent 70%),
-    radial-gradient(ellipse 34% 52% at 45% 48%, color-mix(in srgb, var(--gear) 46%, transparent), transparent 74%),
-    linear-gradient(180deg, #0f1642 0%, #222f78 44%, #5868b4 76%, #a3afe6 100%);
+    radial-gradient(ellipse 33% 50% at 45% 48%, color-mix(in srgb, var(--gear) 33%, transparent), transparent 82%),
+    linear-gradient(90deg, #060c24b0, transparent 29% 57%, #060c24dc 96%),
+    linear-gradient(#060c24b3, #060c2433 34%, #060c2444 72%, #060c24a6),
+    var(--ink) url('./assets/opening-arena.webp') center / cover no-repeat;
   transition: --gear .35s ease;
 }
 .showcase { position: absolute; inset: 0; z-index: -1; }
@@ -949,6 +949,10 @@ select { background: var(--panel-2); color: var(--text); border: 2px solid var(-
    digeser, dan "Lihat jurus" berdampingan dengan "Mulai duel". */
 @media (max-aspect-ratio: 1/1) {
   .garage {
+    background:
+      radial-gradient(ellipse 65% 27% at 50% 29%, color-mix(in srgb, var(--gear) 30%, transparent), transparent),
+      linear-gradient(#060c2488, transparent 27%, var(--ink) 66%),
+      var(--ink) url('./assets/opening-arena.webp') center top / auto 66% no-repeat;
     grid-template:
       "top top" auto
       "stage stage" minmax(0, 1fr)

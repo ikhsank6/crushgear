@@ -84,9 +84,9 @@ export class CommandDuel {
     // Keputusan lawan dikunci sebelum pemain memilih.
     const cpu = this.rival;
     if (this.defending && cpu.meter >= 100) cpu.action = 'special';
-    else if (this.defending || (this.exchange > 0 && this.random() < 0.35 + this.difficulty * 0.13)) {
+    else if (this.defending || (this.exchange > 0 && this.random() < 0.53 + this.difficulty * 0.18)) {
       cpu.action = this.random() < 0.5 ? 'spin' : 'dash';
-      const wanted = Math.floor(1.6 + this.random() * 2.5 + this.difficulty * 0.65);
+      const wanted = Math.floor(1.86 + this.random() * 2.5 + this.difficulty * 0.65);
       cpu.level = Math.max(1, Math.min(wanted, COST.filter(cost => cost <= cpu.energy).length));
     } else if (this.exchange > 0 && this.random() < 0.45) cpu.action = 'guard';
   }
@@ -147,7 +147,7 @@ export class CommandDuel {
     const speed = gears[attacker.id].speed;
     this.path = attackPath(player, rival, this.exchange);
     const spin = player.spinning || rival.spinning;
-    this.stage('rush', (spin ? 0.79 : 0.7) - (speed - 6) * 0.035 - attacker.level * 0.027);
+    this.stage('rush', Math.max(0.38, (spin ? 0.66 : 0.56) - (speed - 6) * 0.028 - attacker.level * 0.023));
     this.onEvent(spin ? 'spin' : 'boost');
   }
 
@@ -205,7 +205,7 @@ export class CommandDuel {
     this.origins = this.cars.map(({ x, z, yaw, heading, spinTrail }) => ({ x, z, yaw, heading, spinTrail }));
     this.startAngle = this.angle;
     this.cutin = null;
-    this.stage('recover', target.hp === 0 ? 1.05 : 0.84);
+    this.stage('recover', target.hp === 0 ? 1.05 : 0.73);
     if (!this.evaded) {
       const { x, z } = special ? target : this.path.contact;
       this.onEvent('impact', { x, z,
@@ -271,7 +271,7 @@ export class CommandDuel {
         if (done) this.contact();
         break;
       case 'clash': {
-        grind(this.cars, this.path, t, dt);
+        grind(this.cars, this.path, t, dt, this.clashPower);
         this.checkClash(done, dt);
         break;
       }

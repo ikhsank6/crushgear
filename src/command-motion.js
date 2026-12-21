@@ -1,7 +1,7 @@
 import { gears } from './config.js';
 
 export const ARENA_SCALE = 1.6;
-export const CRUISE_RATE = 2.22;
+export const CRUISE_RATE = 2.68;
 const width = 7.3 * ARENA_SCALE;
 const depth = 4.25 * ARENA_SCALE;
 const TAU = Math.PI * 2;
@@ -17,7 +17,9 @@ const unit = (x, z) => {
 
 // Kecepatan sudut mengikuti panjang lintasan, supaya gear tidak melambat di ujung oval.
 export function orbitRate(angle, speed) {
-  return speed * CRUISE_RATE / Math.hypot(width * Math.sin(angle), depth * Math.cos(angle));
+  // Tambahan laju di kedua lintasan lurus, mengerem sebelum belokan.
+  const throttle = 0.92 + 0.38 * Math.sin(angle) ** 4;
+  return speed * throttle * CRUISE_RATE / Math.hypot(width * Math.sin(angle), depth * Math.cos(angle));
 }
 
 export function orbit(angle, index) {
@@ -63,7 +65,7 @@ export function approach(cars, path, t, duration, evaded) {
     const endZ = center.z - sign * (normal.z * forward + lane.z * offset);
     // Kurva Bézier masuk searah laju terakhir, lalu luruskan hidung saat kontak.
     const run = gears[car.id].speed * CRUISE_RATE * duration / 3;
-    const sweep = car.spinning ? 2.7 : 0;
+    const sweep = car.spinning ? 3.65 : 0.48;
     const back = Math.hypot(endX - start.x, endZ - start.z) * 0.45;
     const point = (from, to, velocity, n, l) =>
       mix(from, to, ease(t)) + 3 * t * u * (u * velocity * run - t * sign * (back * n + sweep * l));
@@ -77,10 +79,13 @@ export function approach(cars, path, t, duration, evaded) {
   });
 }
 
-export function grind(cars, path, t, dt) {
+export function grind(cars, path, t, dt, power = 0) {
   // Sumbu tekanan terpisah dari orientasi badan. Spin tidak memindahkan pusat gear.
   const { center, normal, contact } = path;
-  const sway = Math.sin(t * 19) * Math.sin(t * Math.PI) * 0.3;
+  // Tekanan mengikuti selisih ketukan tanpa meloncat saat tombol ditekan.
+  const push = Math.tanh(power / 6) * 1.7 * Math.min(1, t * 6);
+  path.push = mix(path.push ?? 0, push, 1 - Math.exp(-dt * 12));
+  const sway = path.push + (Math.sin(t * 24) * 0.48 + Math.sin(t * 62) * 0.095) * Math.sin(t * Math.PI);
   const slip = Math.sin(t * Math.PI) * 0.8;
   contact.x = center.x + normal.x * sway - normal.z * slip;
   contact.z = center.z + normal.z * sway + normal.x * slip;
@@ -105,9 +110,9 @@ export function rebound(cars, origins, angle, t, evaded, victim, damage) {
     const sweep = Math.sin(Math.PI * u) * (evaded ? 2.8 : hit ? -0.8 : 1.9);
     car.x = mix(start.x, end.x, blend) + Math.cos(start.heading) * sweep;
     car.z = mix(start.z, end.z, blend) - Math.sin(start.heading) * sweep;
-    const air = hit ? 4 * u * (1 - u) * Math.min(1, damage / 25) : 0;
-    car.lift = air * 1.65 + (car.hp === 0 ? ease(u) * 1.1 : 0);
-    car.roll = car.hp === 0 ? Math.PI * ease(u) : air * 0.48;
+    const air = hit ? 4 * u * (1 - u) * Math.min(1, damage / 21) : 0;
+    car.lift = air * 2.04 + (car.hp === 0 ? ease(u) * 1.1 : 0);
+    car.roll = car.hp === 0 ? Math.PI * ease(u) : air * 0.68;
     // Tentukan arah belok sekali terhadap titik mendarat. Saat sudut melewati ±π,
     // pertahankan arah yang sama agar bodi tidak berbalik seketika.
     const landing = orbit(angle + (evaded ? Math.PI : 0) + 0.71, i).yaw;
