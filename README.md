@@ -19,7 +19,7 @@ Buka [http://127.0.0.1:4173](http://127.0.0.1:4173). Pilih gear (panah kiri kana
 | Pilih Dash / Spin | ↑ / ↓ | Atas / bawah |
 | Jalankan serangan Lv.1–4 | 1 / 2 / 3 / 4 | ○ / × / □ / △ |
 | Tahan / Hindar | ← / → | Kiri / kanan |
-| Adu kuat saat penunjuk di zona hijau | Spasi | ○ |
+| Adu kuat (tekan berulang secepat mungkin) | Spasi | ○ |
 | Jurus ketika BT penuh | E | R1 |
 | Jeda | Esc | Start |
 
@@ -28,6 +28,16 @@ Hindari Dash atau tahan Spin dan jurus. Untuk membalas serangan biasa, pilih ger
 Pilih **Pengaturan → Mode duel → Klasik** untuk bermain dengan aturan keluar ring. A/D mengarahkan gear, Spasi mendorong dan menahan serangan jurus, E memanggil jurus.
 
 Mode offline siap setelah indikator **Siap dimainkan offline** muncul. Riwayat dan pengaturan menggunakan IndexedDB pada profil browser dan alamat situs tersebut.
+
+## Duel LAN dua pemain
+
+Jalankan `npm run lan` di satu komputer, lalu buka alamat jaringan yang muncul (port 4180) di kedua perangkat yang satu Wi-Fi atau LAN. Tekan **LAN**, isi nama pemain, lalu:
+
+1. Pemain pertama menekan **Buat ruang** dan memberikan PIN 6 digit ke temannya.
+2. Pemain kedua memasukkan PIN itu dan menekan **Gabung**.
+3. Keduanya menekan **Siap bertarung**.
+
+Duel memakai mode Komando. Pemain bergantian menyerang lebih dulu, jeda berlaku untuk kedua layar, dan ruang ditutup kalau salah satu pemain keluar. Mode ini butuh server dari `npm run lan` (atau `npm run dev` / `npm run preview`), jadi tidak jalan di situs statis seperti GitHub Pages.
 
 ## Gear
 

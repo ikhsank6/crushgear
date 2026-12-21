@@ -66,7 +66,7 @@ export class CommandDuel {
     this.cars.forEach((car, i) => Object.assign(car, orbit(this.angle, i)));
   }
 
-  choose() {
+  prepareChoice() {
     this.result = '';
     this.selected = 'dash';
     this.pressed = false;
@@ -77,6 +77,10 @@ export class CommandDuel {
       Object.assign(car, { action: null, level: 0, lift: 0, roll: 0, spinning: false });
       if (this.exchange) car.energy = Math.min(100, car.energy + 21);
     }
+  }
+
+  choose() {
+    this.prepareChoice();
     // Keputusan lawan dikunci sebelum pemain memilih.
     const cpu = this.rival;
     if (this.defending && cpu.meter >= 100) cpu.action = 'special';
@@ -89,11 +93,10 @@ export class CommandDuel {
 
   command(key) {
     if (this.phase !== 'live') return false;
-    if (this.stageName === 'clash' && key === 'press' && !this.pressed) {
+    if (this.stageName === 'clash' && key === 'press') {
+      this.playerTaps++;
       this.pressed = true;
-      this.pressTime = this.age;
-      this.pressAt = Math.round(100 * this.age / this.duration);
-      this.accuracy = clamp(1 - Math.abs(this.age / this.duration - 0.7) * 3.2);
+      this.clashPower = this.playerTaps - this.rivalTaps + this.clashBonus;
       this.onEvent('select');
       return true;
     }
@@ -126,7 +129,8 @@ export class CommandDuel {
     }
     const special = player.action === 'special' ? 'player' : rival.action === 'special' ? 'rival' : null;
     this.startAngle = this.angle;
-    this.evaded = player.action === 'evade' && rival.action === 'dash';
+    this.evaded = (player.action === 'evade' && rival.action === 'dash') ||
+      (rival.action === 'evade' && player.action === 'dash');
     if (special) {
       this[special].meter = 0;
       this.cutin = { side: special, id: this[special].id, casters: [special], phase: 'rush', time: 0 };
@@ -149,13 +153,31 @@ export class CommandDuel {
 
   contact() {
     if (attack(this.player.action) && attack(this.rival.action)) {
-      this.stage('clash', 1.4);
-      this.accuracy = 0;
-      const bonus = (this.player.level - this.rival.level) * 0.075;
-      this.required = 0.42 + this.difficulty * 0.15 - bonus;
+      this.stage('clash', 2.4);
+      this.playerTaps = 0;
+      this.rivalTaps = 0;
+      this.rivalTapTimer = 0;
+      this.clashBonus = (this.player.level - this.rival.level) * 1.5;
+      this.clashPower = this.clashBonus;
+      this.rivalTapRate = 4.5 + this.difficulty * 1.5;
       this.onEvent('impact', { ...this.path.contact, strength: 0.8 });
     } else {
       this.resolve(attack(this.player.action) ? 'player' : 'rival');
+    }
+  }
+
+  checkClash(done, dt = 0) {
+    if (this.rivalTapRate > 0 && dt > 0) {
+      this.rivalTapTimer += dt;
+      const interval = 1 / this.rivalTapRate;
+      while (this.rivalTapTimer >= interval) {
+        this.rivalTapTimer -= interval;
+        this.rivalTaps++;
+      }
+      this.clashPower = this.playerTaps - this.rivalTaps + this.clashBonus;
+    }
+    if (done || Math.abs(this.clashPower) >= 10) {
+      this.resolve(this.clashPower >= 0 ? 'player' : 'rival');
     }
   }
 
@@ -250,9 +272,7 @@ export class CommandDuel {
         break;
       case 'clash': {
         grind(this.cars, this.path, t, dt);
-        if (done || (this.pressed && this.age >= this.pressTime + 0.15)) {
-          this.resolve(this.accuracy >= this.required ? 'player' : 'rival');
-        }
+        this.checkClash(done, dt);
         break;
       }
       case 'special': {
@@ -284,7 +304,7 @@ export class CommandDuel {
       round: Math.min(3, this.rounds.length + Number(this.phase !== 'break' && this.phase !== 'finished')),
       rounds: this.rounds, contact: stage === 'clash' ? this.path.contact : null, inContact: stage === 'clash', pressure: 0, cutin: this.cutin,
       command: { stage, dodgeAngle: stage === 'recover' ? this.dodgeAngle : null, progress: this.age / this.duration, defending: this.defending, selected: this.selected,
-        zone: stage === 'clash' ? (1 - this.required) / 3.2 * 100 : 0,
-        pressed: this.pressed, pressAt: this.pressAt, accuracy: this.accuracy, damage: this.damage, loser: this.loser, result: this.result } };
+        playerTaps: this.playerTaps ?? 0, rivalTaps: this.rivalTaps ?? 0, clashPower: this.clashPower ?? 0,
+        pressed: this.pressed, damage: this.damage, loser: this.loser, result: this.result } };
   }
 }

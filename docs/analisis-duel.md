@@ -26,7 +26,7 @@ Arena Komando 60% lebih panjang dan lebar daripada arena Klasik. Kedua gear meng
 1. **Pilih serangan.** Pemain berada di bawah, CPU di atas. Pilih Dash dengan ↑ atau Spin dengan ↓. Pilih level dengan 1–4 untuk langsung meluncur. Ketuk tombol yang sama di layar sentuh. Jika kesempatan terlewat, lawan mendapat serangan bebas.
 2. **Kelola TP dan BT.** Level 1, 2, 3, dan 4 membutuhkan 0, 18, 36, dan 56 TP. Pemulihan tiap pertukaran adalah 21 TP. Saat BT mencapai 100, tekan E untuk memanggil roh gear.
 3. **Respons dalam tiga detik.** Tekan → untuk menghindari Dash atau ← untuk menahan Spin dan jurus. Spin menyapu lawan yang mencoba menghindar. Gear berputar dua kali pada Lv.1–2 atau tiga kali pada Lv.3–4 saat mendekat. Putaran berlanjut saat beradu. Untuk membalas serangan biasa, pilih gerakan dan level.
-4. **Menangkan adu kuat.** Saat kedua gear menyerang bersamaan, tekan Spasi sekali atau ketuk panel ketika penunjuk masuk zona hijau. Selisih level dan tingkat kesulitan memengaruhi lebar zona.
+4. **Menangkan adu kuat.** Saat kedua gear menyerang bersamaan, tekan Spasi atau tombol **Tekan Terus!** berulang kali selama 2,4 detik. Level serangan yang lebih tinggi memberi keunggulan awal. Melawan CPU, tingkat kesulitan menentukan kecepatan tekan lawan.
 5. **Menangkan dua ronde.** Kosongkan HP lawan atau ungguli HP-nya setelah waktu 60 detik habis. Serangan yang sudah dimulai tetap diselesaikan. Jika HP sama, ronde seri. Pertandingan berlangsung paling banyak tiga ronde.
 
 Stik dengan pemetaan standar mendukung tombol arah, ○ × □ △ untuk level 1–4, ○ untuk adu kuat, R1 untuk jurus, dan Start untuk jeda. Riwayat beserta nama mode tersimpan di IndexedDB browser.

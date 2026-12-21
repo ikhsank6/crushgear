@@ -5,6 +5,7 @@ import phoenix from './assets/pilots/phoenix.webp';
 import tyrex from './assets/pilots/tyrex.webp';
 import mantis from './assets/pilots/mantis.webp';
 import onyx from './assets/pilots/onyx.webp';
+import rei from './assets/pilots/rei.webp';
 
 // Profil pilot anime pemilik setiap gear: potret transparan, dialog cut-in, dan setelan suara teriakan.
 export const pilots = {
@@ -16,10 +17,10 @@ export const pilots = {
     voice: { pitch: 1.25, rate: 1.18, female: false },
   },
   'black-skyfang': {
-    name: 'Sora',
+    name: 'Rei',
     line: 'Black Skyfang, belah kegelapan!',
     callout: 'Tebasan Gerhana!',
-    portrait: lincah,
+    portrait: rei,
     voice: { pitch: 1.04, rate: 1.12, female: false },
   },
   genta: {

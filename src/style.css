@@ -1028,3 +1028,21 @@ select { background: var(--panel-2); color: var(--text); border: 2px solid var(-
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .flash, .speed-lines, .letterbox, .confetti { display: none; }
 }
+
+.system-menu #lan { background: var(--gold); color: var(--gold-ink); border-color: #ffcf72; box-shadow: 0 3px 0 var(--gold-lip); }
+.system-menu #lan:hover { filter: brightness(1.12); }
+@media (min-width: 1061px) { .topbar { padding-right: 492px; } }
+@media (max-width: 1060px) {
+  .topbar { padding-right: 210px; }
+  #lan svg { display: none; }
+}
+@media (max-width: 640px) {
+  .topbar .record, .music-toggle span + span { display: none; }
+  .topbar { gap: 5px; }
+  .music-toggle { padding-inline: 10px; }
+}
+@media (max-width: 355px) {
+  .system-menu { gap: 4px; right: 6px; }
+  .system-menu button { min-width: 38px; width: 38px; }
+  .topbar { padding-right: 165px; }
+}

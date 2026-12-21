@@ -10,7 +10,8 @@ import { COMMAND_SECONDS } from '../command-duel.js';
 import JurusCutin from './JurusCutin.vue';
 
 const game = inject('game');
-const { state, pointer } = game;
+const { state, pointer, lan } = game;
+const waiting = computed(() => state.names && state.paused && !lan.state.mine);
 const slot = ref();
 const joystick = ref();
 const stick = ref();
@@ -32,7 +33,8 @@ const fighters = computed(() => (state.pair ?? []).map((id, index) => ({
   tp: index ? hud.value?.rivalEnergy : hud.value?.energy,
   meter: (index ? hud.value?.rivalMeter : hud.value?.meter) ?? 0,
   side: index ? 'rival' : 'player',
-  tag: index ? 'CPU' : 'P1',
+  tag: state.names ? 'P' + (index ? 2 - lan.state.index : 1 + lan.state.index) : index ? 'CPU' : 'P1',
+  playerName: state.names?.[index],
   image: state.thumbnails[id],
   pilotName: pilots[id]?.name ?? '',
   pilotPortrait: pilots[id]?.portrait ?? state.thumbnails[id],
@@ -89,7 +91,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
         <span class="portrait" :class="{ ready: fighter.meter >= 100 }"><img class="pilot-avatar" :src="fighter.pilotPortrait" :alt="fighter.pilotName"></span>
         <div class="nameplate">
           <p>
-            <span class="identity">{{ fighter.tag }}</span><strong :id="fighter.nameId">{{ fighter.name }}</strong>
+            <span class="identity">{{ fighter.tag }}</span><strong :id="fighter.nameId">{{ fighter.playerName || fighter.name }}</strong>
             <GameIcon class="fighter-element" :name="fighter.kind" />
           </p>
           <span class="wins" role="img" :aria-label="'Menang ' + fighter.wins + ' dari 2 ronde'">
@@ -159,6 +161,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
         <span class="identity">{{ fighter.tag }}</span>
         <img :src="fighter.image" alt="">
         <strong>{{ fighter.name }}</strong>
+        <small v-if="fighter.playerName">{{ fighter.playerName }}</small>
         <small>{{ fighter.jurus }}</small>
       </span>
       <span class="versus-mark">VS</span>
@@ -167,9 +170,9 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
     <section id="pause-panel" class="screen-overlay" :hidden="!state.paused" aria-label="Permainan dijeda">
       <div class="overlay-card">
         <h2>Jeda</h2>
-        <p id="pause-tip">{{ state.portrait ? 'Putar perangkat ke posisi lanskap untuk melanjutkan duel.' : 'Lanjutkan saat kamu siap.' }}</p>
+        <p id="pause-tip">{{ state.portrait ? 'Putar perangkat ke posisi lanskap untuk melanjutkan duel.' : waiting ? 'Lawan menjeda duel. Menunggu lawan melanjutkan.' : 'Lanjutkan saat kamu siap.' }}</p>
         <div class="overlay-actions stacked">
-          <button id="resume" ref="resume" class="plate primary" type="button" :disabled="state.portrait" @click="game.setPause(false)">Lanjutkan</button>
+          <button id="resume" ref="resume" class="plate primary" type="button" :disabled="state.portrait || Boolean(waiting)" @click="game.setPause(false)">Lanjutkan</button>
           <button id="quit" ref="quit" class="plate secondary" type="button" @click="game.goGarage()">Ganti gear</button>
         </div>
       </div>
@@ -183,7 +186,7 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
       <div class="result-screen">
         <div v-if="winner" class="result-hero" :style="{ '--gear': winner.color }">
           <img class="result-gear" :src="winner.image" alt="">
-          <p class="result-owner"><span class="identity" :class="winner.side">{{ winner.tag }}</span>{{ winner.name }}</p>
+          <p class="result-owner"><span class="identity" :class="winner.side">{{ winner.tag }}</span>{{ winner.playerName || winner.name }}</p>
         </div>
         <div class="result-body">
           <h2 id="outcome">{{ state.result?.outcome }}</h2>
@@ -191,15 +194,16 @@ watch(() => state.result, result => { if (result) focus(() => rematch.value); })
             <template v-for="(fighter, index) in fighters" :key="fighter.side">
               <strong v-if="index" id="final-score" class="final-score">{{ state.result?.score }}</strong>
               <p class="result-side" :class="'side-' + fighter.side" :style="{ '--gear': fighter.color }">
-                <img :src="fighter.image" alt=""><span>{{ names[index] }}</span>
+                <img :src="fighter.image" alt=""><span>{{ fighter.playerName || names[index] }}</span>
               </p>
             </template>
           </div>
+          <p v-if="state.names && lan.state.error" role="status">{{ lan.state.error }}</p>
           <p id="final-reason">{{ state.result?.reason }}</p>
           <p id="save-status" class="status" :class="{ error: state.save.error }" role="status">{{ state.save.message }}</p>
           <button id="retry-match" class="text-button" type="button" :hidden="!state.save.retry" @click="game.retryMatch()">Coba simpan lagi</button>
           <div class="overlay-actions">
-            <button id="rematch" ref="rematch" class="plate primary play" type="button" @click="game.startMatch(true)">Main lagi</button>
+            <button id="rematch" ref="rematch" class="plate primary play" type="button" :disabled="lan.state.ready || Boolean(state.names && !lan.state.playing)" @click="state.names ? lan.ready() : game.startMatch(true)">{{ lan.state.ready ? 'Menunggu lawan' : 'Main lagi' }}</button>
             <button id="change-gear" class="plate secondary" type="button" @click="game.goGarage()">Ganti gear</button>
           </div>
         </div>

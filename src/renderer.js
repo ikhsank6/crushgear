@@ -10,6 +10,7 @@ import { JurusEffects } from './effects.js';
 import { spirits, SUMMON } from './jurus.js';
 import { castWidth, joltPose, RUSH, rushPose } from './rush.js';
 import { OPENING, OpeningShow } from './opening.js';
+import { LaunchThrow } from './launch-throw.js';
 import { useSpiritModels } from './spirit-models.js';
 import { Spirits } from './spirits.js';
 
@@ -437,6 +438,7 @@ export class Graphics {
     this.battle.add(this.playerMark, this.rivalMark);
     this.effects = new JurusEffects(this.battle);
     this.summons = [new Spirits(this.battle), new Spirits(this.battle)];
+    this.launchThrow = new LaunchThrow(this.battle);
     this.preview = new Spirits(this.garage);
     // Lampu roh dipasang tetap (intensitas nol) supaya shader tidak disusun ulang saat jurus.
     const lamp = scene => { const light = new THREE.PointLight(0xffffff, 0, 30, 1.6); scene.add(light); return light; };
@@ -576,6 +578,7 @@ export class Graphics {
     this.weapons = [...weaponNodes(this.player), ...weaponNodes(this.rival)];
     this.ids = [player, rival];
     this.effects.setup(this.ids);
+    this.launchThrow?.setup(player, rival, command);
     this.follow = null;
     // Penunjuk arah diletakkan di depan moncong, supaya tidak tertutup senjata.
     this.playerMark.userData.tip.position.z = gears[player].front + 0.25;
@@ -597,6 +600,7 @@ export class Graphics {
     this.shake = 0;
     this.effects?.clear();
     this.arenaFx?.reset();
+    this.launchThrow?.reset();
     for (const summon of this.summons ?? []) summon.clear();
     this.acting = null;
   }
@@ -765,7 +769,7 @@ export class Graphics {
       mesh.rotation.set(pose.rx, pose.ry, pose.rz + mesh.userData.lean + (car.roll ?? 0), 'YXZ');
       this.rushing(view, index, car, mesh);
       // Percikan api saat gear melaju cepat, mendorong, berbelok tajam, atau berputar.
-      if (!this.reducedMotion && dt > 0 && car.fall === 0 && !view.cutin) {
+      if (!this.reducedMotion && dt > 0 && car.fall === 0 && !view.cutin && view.phase !== 'countdown') {
         const speed = Math.hypot(car.x - prevX, car.z - prevZ) / dt;
         const turn = Math.abs(yawDelta) / dt;
         const intensity = (speed > 2.2 ? 1 : 0) + (turn > 1.1 ? 1 : 0) + (car.boostTime > 0 ? 1 : 0) + (car.spinning ? 2 : 0);
@@ -814,6 +818,9 @@ export class Graphics {
       mark.scale.setScalar(car.boostTime > 0 && !this.reducedMotion ? 1.06 : 1);
       mark.visible = car.fall === 0 && !view.cutin && !view.command;
     }
+    this.launchThrow?.update(dt, view, this.player, this.rival, camera, this.reducedMotion, (x, z) => {
+      this.impact({ x, z, strength: 0.48 });
+    });
     this.spin(dt * (view.cutin ? 40 : 18));
     // Arena baru digelapkan saat roh keluar, supaya terjangan pembuka terlihat jelas.
     const dark = Boolean(view.cutin) && view.cutin.phase !== 'rush';
@@ -869,7 +876,7 @@ export class Graphics {
     const azimuth = (command.dodgeAngle == null ? Math.atan2(-dz, dx) : -command.dodgeAngle) + orbit;
     const fit = (gap * 0.5 + 2.65) * 1.12 / (camera.aspect * Math.tan(battleFov * Math.PI / 360));
     const close = command.stage === 'clash' ? 9.8 - command.progress : 9.8;
-    const distance = start ? Math.max(46 - 8 * command.progress, fit * 1.35)
+    const distance = start ? Math.max(54 - 10 * command.progress, fit * 1.5)
       : (fit + close + Math.hypot(fit - close, 2.5)) / 2;
     const shake = Math.sin(performance.now() / 19) * this.shake * 0.55;
     const x = (player.x + rival.x) * 0.5 + shake;
@@ -884,6 +891,7 @@ export class Graphics {
     if (view.command && !this.reducedMotion) return this.frameCommand(view);
     const wanted = battleFrame(view.player, view.rival, this.battleCamera.aspect, this.reducedMotion);
     if (view.command) wanted.distance *= ARENA_SCALE;
+    else if (view.phase === 'countdown' && !this.reducedMotion) wanted.distance *= 1.24;
     this.follow ??= { ...wanted };
     const blend = 1 - Math.exp(-dt * 3);
     for (const key of ['x', 'z', 'distance']) this.follow[key] += (wanted[key] - this.follow[key]) * blend;

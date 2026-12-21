@@ -30,8 +30,8 @@ async function loadHistory() {
     history.message = matches.length ? '' : 'Belum ada duel yang tersimpan.';
     history.rows = matches.map(match => ({
       id: match.matchId,
-      matchup: (gears[match.playerId]?.name ?? 'Pemain') + ' vs ' + (gears[match.rivalId]?.name ?? 'Lawan'),
-      time: dateFormat.format(match.finishedAt) + (match.mode === 'command' ? ' · Komando' : ' · Klasik') + (levels[match.level] ? ', level ' + levels[match.level].name : ''),
+      matchup: match.mode === 'lan' ? match.names.join(' vs ') : (gears[match.playerId]?.name ?? 'Pemain') + ' vs ' + (gears[match.rivalId]?.name ?? 'Lawan'),
+      time: dateFormat.format(match.finishedAt) + (match.mode === 'lan' ? ' · LAN' : match.mode === 'command' ? ' · Komando' : ' · Klasik') + (levels[match.level] ? ', level ' + levels[match.level].name : ''),
       result: (outcomes[match.outcome] ?? 'Selesai') + ' ' + match.playerScore + ':' + match.rivalScore,
     }));
   } catch (error) {
@@ -101,7 +101,7 @@ defineExpose({ open });
           <div><dt>Jeda</dt><dd><kbd>Esc</kbd></dd></div>
         </dl>
         <p class="muted">Gear melaju otomatis. Pilih gerakan lalu level sebelum waktu habis. TP membayar serangan dan pulih setiap giliran. Level 1 gratis. Di ponsel ketuk tombol di arena.</p>
-        <p class="muted">Hindari Dash, tahan Spin atau jurus, atau balas serangan biasa dengan memilih level. Saat beradu, tekan sekali ketika penunjuk berada di zona hijau.</p>
+        <p class="muted">Hindari Dash, tahan Spin atau jurus, atau balas serangan biasa dengan memilih level. Saat beradu, tekan tombol adu kuat terus-menerus sampai menang!</p>
         <p class="muted">Stik standar memakai tombol arah, ○ × □ △ untuk Lv.1–4, ○ saat adu kuat, R1 untuk jurus, dan Start untuk jeda.</p>
         <p class="muted">Habiskan HP lawan atau ungguli HP-nya saat waktu habis. Menangkan dua ronde. Mode Klasik tersedia di Pengaturan.</p>
       </template>

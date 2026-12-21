@@ -8,9 +8,9 @@ import GameLogo from './GameLogo.vue';
 
 const game = inject('game');
 const commandNotes = {
-  easy: 'Komando · Serangan ringan dan zona adu kuat lebih lebar.',
+  easy: 'Komando · Serangan ringan dan lawan lebih lambat saat adu kuat.',
   normal: 'Komando · Pilih serangan dan level sebelum waktu habis.',
-  hard: 'Komando · Lawan sering membalas. Bidik zona hijau yang lebih sempit.',
+  hard: 'Komando · Lawan sering membalas dan lebih cepat saat adu kuat.',
 };
 const { state } = game;
 const slot = ref();

@@ -6,6 +6,7 @@ import { SOUND_FILES, SOUND_IDS, Sound } from '../src/audio.js';
 import { readInput } from '../src/input.js';
 import { createLoop } from '../src/loop.js';
 import { OPENING, OpeningShow, openingPose, pickOpeningRival } from '../src/opening.js';
+import { THROW, throwArc } from '../src/launch-throw.js';
 import { battleFrame, flingPose, Graphics, makeStadium, trimAbove } from '../src/renderer.js';
 import { BufferAttribute, BufferGeometry, Group, Scene } from 'three';
 import { SUMMON, spirits as guardians } from '../src/jurus.js';
@@ -445,4 +446,22 @@ test('the stadium floor is drawn before glow effects, so it cannot paint over th
   assert.equal(floor.material.transparent, true);
   // Pendar jurus tidak menulis depth; lantai yang digambar belakangan akan menutupinya.
   assert.ok(floor.renderOrder < 0);
+});
+
+test('the throw arc holds at the release point, arcs up, and lands at the gear target', () => {
+  const start = { x: -13.6, y: 2.2, z: 0 };
+  const target = { x: -6, y: 0, z: 0 };
+  const hold = throwArc(0.2, start, target, 5.4);
+  assert.equal(hold.phase, 'hold');
+  assert.equal(hold.x, start.x);
+  assert.equal(hold.y, start.y);
+
+  const mid = throwArc((THROW.releaseAt + THROW.landAt) / 2, start, target, 5.4);
+  assert.equal(mid.phase, 'flight');
+  assert.ok(mid.y > start.y + 3 && mid.x > start.x && mid.x < target.x);
+
+  const done = throwArc(1, start, target, 5.4);
+  assert.equal(done.phase, 'land');
+  assert.equal(done.x, target.x);
+  assert.equal(done.y, target.y);
 });

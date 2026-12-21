@@ -1,4 +1,5 @@
 import { nextTick, reactive, shallowRef } from 'vue';
+import { useLan } from './useLan.js';
 import { CRUISE_RATE } from '../command-motion.js';
 import { CommandDuel, commandKeys } from '../command-duel.js';
 import { Sound } from '../audio.js';
@@ -38,6 +39,7 @@ export function useGame(showOpening = false) {
     offline: { message: 'Menyiapkan mode offline', ready: false },
     thumbnails: {},
     pair: null,
+    names: null,
     hud: shallowRef(null),
     result: null,
     // Layar VS sebelum hitung mundur.
@@ -59,6 +61,17 @@ export function useGame(showOpening = false) {
   canvas.id = 'scene';
   const loop = createLoop(frame);
 
+  const lan = useLan(
+    message => startMatch(false, message),
+    receiveFrame,
+    () => {
+      if (state.result) return false;
+      goGarage();
+      return true;
+    },
+    () => sound.play('select'),
+  );
+  let matchEvent;
   let graphics;
   let duel;
   let currentRecord;
@@ -192,6 +205,10 @@ export function useGame(showOpening = false) {
 
   function setPause(value) {
     if (!duel || duel.phase === 'finished' || (!value && portraitTouch.matches)) return;
+    if (lan.state.playing) {
+      lan.send({ type: 'pause', value });
+      return;
+    }
     state.paused = value;
     if (value) sound.stopArenaLoops();
     resetInput();
@@ -220,8 +237,8 @@ export function useGame(showOpening = false) {
       playerId: state.pair[0],
       rivalId: state.pair[1],
       outcome: score.outcome,
-      mode: duel instanceof CommandDuel ? 'command' : 'classic',
-      level: state.settings.level,
+      mode: state.names ? 'lan' : duel instanceof CommandDuel ? 'command' : 'classic',
+      ...(state.names ? { names: [...state.names] } : { level: state.settings.level }),
       playerScore: score.player,
       rivalScore: score.rival,
       rounds: [...rounds],
@@ -235,11 +252,40 @@ export function useGame(showOpening = false) {
     persistResult(currentRecord);
   }
 
-  function startMatch(repeat = false) {
+  function receiveFrame({ view, events, paused }) {
+    if (!duel || !lan.state.playing) return;
+    // Renderer mengenali satu pemanggilan roh dari identitas daftar pemanggilnya.
+    if (view.cutin && duel.view.cutin && duel.view.command.turn === view.command.turn) {
+      view.cutin.casters = duel.view.cutin.casters;
+    }
+    duel.view = view;
+    if (state.paused !== paused) {
+      state.paused = paused;
+      if (paused) sound.stopArenaLoops();
+      resetInput();
+    }
+    if (state.intro && view.command.progress > 0) skipIntro();
+    for (const [kind, data] of events) {
+      if (kind === 'impact' && data.jurus && lan.state.index) {
+        data.jurus = data.jurus === 'player' ? 'rival' : 'player';
+      }
+      matchEvent(kind, data);
+    }
+  }
+
+  function startMatch(repeat = false, network = null) {
     if (!state.ready) return;
     // Beri waktu layar berputar sebelum memutuskan perlu jeda atau tidak.
-    enterLandscape().then(() => setTimeout(orientation, 400));
-    if (!repeat || !state.pair) {
+    if (network) {
+      const { players, index } = lan.state;
+      state.names = [players[index].name, players[1 - index].name];
+      state.pair = [network.view.player.id, network.view.rival.id];
+      setTimeout(orientation, 400);
+    } else {
+      state.names = null;
+      enterLandscape().then(() => setTimeout(orientation, 400));
+    }
+    if (!network && (!repeat || !state.pair)) {
       const opponents = gearIds.filter(id => id !== state.selected);
       state.pair = [state.selected, opponents[Math.floor(Math.random() * opponents.length)]];
     }
@@ -254,11 +300,11 @@ export function useGame(showOpening = false) {
     const matchId = globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
     currentRecord = undefined;
     const Match = state.settings.mode === 'classic' ? Duel : CommandDuel;
-    duel = new Match(player, rival, (kind, data) => {
+    matchEvent = (kind, data) => {
       if (kind === 'impact' || kind === 'wall') graphics.impact(data);
       if (kind === 'impact' && data.jurus && !data.guarded && !state.settings.reducedMotion) {
         state.flash++;
-        slow = duel instanceof CommandDuel ? 0.19 : 0.55;
+        if (!network) slow = duel instanceof CommandDuel ? 0.19 : 0.55;
       }
       if (kind === 'finish') {
         sound.stopShout();
@@ -274,7 +320,22 @@ export function useGame(showOpening = false) {
         sound.shout(data.id, target);
       } else if (kind === 'impact' && data.jurus) sound.play(data.guarded ? 'guard' : 'burst');
       else sound.play(kind, kind === 'impact' ? 0.5 + data.strength * 0.5 : 1);
-    }, { level: state.settings.level, seed: Math.floor(Math.random() * 1e6) });
+    };
+    if (network) {
+      duel = {
+        view: network.view,
+        get phase() { return this.view.phase; },
+        get stageName() { return this.view.command.stage; },
+        get score() { return this.view.score; },
+        get rounds() { return this.view.rounds; },
+        command(key) {
+          if (!this.view.command.waiting) lan.send({ type: 'command', key, turn: this.view.command.turn });
+        },
+      };
+      receiveFrame(network);
+    } else {
+      duel = new Match(player, rival, matchEvent, { level: state.settings.level, seed: Math.floor(Math.random() * 1e6) });
+    }
     loop.reset();
     slow = 0;
     introLeft = 1.8;
@@ -287,11 +348,13 @@ export function useGame(showOpening = false) {
     state.screen = 'duel';
     state.matchSerial++;
     slots.battle.append(canvas);
-    graphics.duelMode(player, rival, duel instanceof CommandDuel);
+    graphics.duelMode(player, rival, Boolean(duel.view.command));
     nextTick(() => graphics.updateSize());
   }
 
   function goGarage() {
+    lan.leave();
+    state.names = null;
     sound.stopShout();
     sound.stopArenaLoops();
     prevPlayerPos = null;
@@ -392,7 +455,7 @@ export function useGame(showOpening = false) {
       slow -= step;
       step *= 0.35;
     }
-    if (step) duel.tick(step, readInput(keys, touch));
+    if (step && !state.names) duel.tick(step, readInput(keys, touch));
     const view = duel.view;
     const liveArena = !state.paused && !state.intro && view.phase === 'live';
     if (liveArena) {
@@ -508,8 +571,12 @@ export function useGame(showOpening = false) {
       if (document.hidden && activeGame()) setPause(true);
     });
     document.addEventListener('close', refreshGarage, true);
+    window.addEventListener('pagehide', () => {
+      if (lan.state.playing) goGarage();
+      else lan.leave();
+    });
     window.addEventListener('blur', () => {
-      if (activeGame()) setPause(true);
+      if (activeGame() && !lan.state.playing) setPause(true);
       else resetInput();
     });
     window.addEventListener('pointerdown', () => {
@@ -576,7 +643,7 @@ export function useGame(showOpening = false) {
   }
 
   return {
-    state, gears, saver, pointer, sendCommand, boot, finishOpening, unlockIntroAudio, toggleMusic, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
+    state, gears, saver, lan, pointer, sendCommand, boot, finishOpening, unlockIntroAudio, toggleMusic, attachSlot, attachControls, select, previewJurus, setPause, skipIntro, startMatch, goGarage,
     retryMatch, retryPending, setLevel, storeSettings, removeData, history,
   };
 }

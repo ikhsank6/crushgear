@@ -65,18 +65,17 @@ test('evading Dash separates the gears, Spin catches evasion and guard mitigates
   assert.ok(guard.player.hp < 100);
 });
 
-test('clash resolves a single timed press and does not reward repeated taps', () => {
-  for (const frames of [3, 67]) {
+test('clash rewards repeated presses over the opponent tap pace', () => {
+  for (const taps of [0, 14]) {
     const duel = reply('dash');
     duel.command(2);
     advance(duel, 'clash');
     assert.equal(duel.view.inContact, true);
-    for (let i = 0; i < frames; i++) duel.tick(STEP);
-    assert.ok(duel.command('press'));
-    assert.equal(duel.command('press'), false);
+    for (let i = 0; i < taps; i++) assert.ok(duel.command('press'));
+    assert.equal(duel.view.command.playerTaps, taps);
     advance(duel, 'recover');
     assert.equal(duel.view.inContact, false);
-    assert.equal(duel.loser, frames === 67 ? 'rival' : 'player');
+    assert.equal(duel.loser, taps === 14 ? 'rival' : 'player');
   }
 });
 
@@ -114,7 +113,7 @@ test('every gear completes a match with finite poses and one final result', () =
         else if (duel.rival.action === 'special') duel.command('guard');
         else if (!duel.command(3)) duel.command(1);
       }
-      if (duel.stageName === 'clash' && duel.age > 1.1) duel.command('press');
+      if (duel.stageName === 'clash' && frame % 4 === 0) duel.command('press');
       duel.tick(STEP);
       for (const car of [duel.player, duel.rival]) {
         assert.ok(Number.isFinite(car.x + car.z + car.lift + car.yaw + car.roll));

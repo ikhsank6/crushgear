@@ -3,11 +3,26 @@ import { computed } from 'vue';
 import { COST } from '../command-duel.js';
 
 const props = defineProps({ gamepad: Boolean, hud: { type: Object, required: true } });
-defineEmits(['command']);
+const emit = defineEmits(['command']);
+function pressClash(event) {
+  // Sentuhan dan mouse dihitung saat pointerdown; click susulannya jangan dihitung lagi.
+  if (event.type === 'click' && event.detail) return;
+  event.preventDefault();
+  emit('command', 'press');
+}
+const clashTone = computed(() => {
+  const power = props.hud.clashPower ?? 0;
+  return power > 0 ? 'lead' : power < 0 ? 'behind' : 'even';
+});
+const clashLabel = computed(() => {
+  const power = props.hud.clashPower ?? 0;
+  return power > 0 ? 'Unggul!' : power < 0 ? 'Terdesak!' : 'Imbang!';
+});
 const names = { dash: 'Dash', spin: 'Spin', guard: 'Tahan', evade: 'Hindar', special: 'Jurus' };
 const moveLabel = (action, level) => level ? names[action] + ' Lv.' + level : names[action];
 const threat = computed(() => {
   const { rivalAction, rivalLevel, defending } = props.hud;
+  if (props.hud.waiting) return defending ? 'Lawan memilih serangan' : 'Menunggu balasan lawan';
   if (!defending) return props.hud.selected === 'spin' ? 'Spin • Pilih level' : 'Pilih gerakan & level';
   if (rivalAction === 'special') return 'Jurus lawan • Tahan!';
   return names[rivalAction] + ' Lv.' + rivalLevel + (rivalAction === 'dash' ? ' • Hindar atau balas!' : ' • Tahan atau balas!');
@@ -21,7 +36,7 @@ const threat = computed(() => {
       <b :key="hud.countdown">{{ hud.countdown }}</b>
       <i :style="{ transform: 'scaleX(' + (1 - hud.progress / 100) + ')' }"></i>
     </div>
-    <div class="command-deck" :class="{ defending: hud.defending }">
+    <div v-if="!hud.waiting" class="command-deck" :class="{ defending: hud.defending }">
       <div v-if="hud.defending" class="defenses">
         <button @click="$emit('command', 'guard')"><kbd>←</kbd>Tahan</button>
         <button :disabled="hud.rivalAction === 'special'" @click="$emit('command', 'evade')"><kbd>→</kbd>Hindar</button>
@@ -38,17 +53,29 @@ const threat = computed(() => {
           </button>
         </div>
       </template>
-      <button class="burst" :disabled="!hud.jurusReady" @click="$emit('command', 'special')">
+      <button class="burst" :disabled="!hud.jurusReady || (hud.turn != null && hud.rivalAction === 'special')" @click="$emit('command', 'special')">
         <kbd>{{ gamepad ? 'R1' : 'E' }}</kbd>Jurus<small>{{ hud.jurusReady ? 'Siap!' : hud.meter + '%' }}</small>
       </button>
     </div>
   </template>
-  <div v-else-if="hud.stage === 'clash'" class="clash-panel">
-    <button :disabled="hud.pressed" @click="$emit('command', 'press')">
-      <strong>{{ !hud.pressed ? 'Adu kuat!' : hud.accuracy >= 0.8 ? 'Sempurna!' : hud.accuracy >= 0.45 ? 'Bagus!' : 'Meleset!' }}</strong>
-      <span class="timing" :style="{ '--zone': hud.zone + '%' }"><i :style="{ left: (hud.pressed ? hud.pressAt : hud.progress) + '%' }"></i></span>
-      <span v-if="!hud.pressed">Ketuk atau tekan <kbd>{{ gamepad ? '○' : 'Spasi' }}</kbd> di zona hijau</span>
+  <div v-else-if="hud.stage === 'clash'" class="clash-panel" :class="clashTone">
+    <div class="clash-score" role="status">
+      <span class="clash-you">Kamu <b>{{ hud.playerTaps ?? 0 }}</b></span>
+      <strong>{{ clashLabel }}</strong>
+      <span class="clash-foe"><b>{{ hud.rivalTaps ?? 0 }}</b> Lawan</span>
+    </div>
+    <button
+      type="button" class="clash-action"
+      :aria-label="gamepad ? 'Tekan O terus-menerus untuk adu kuat' : 'Tekan terus untuk adu kuat'"
+      @pointerdown="pressClash" @click="pressClash"
+    >
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+        <path d="M9 11V5a2 2 0 1 1 4 0v5h1.2a2 2 0 0 1 2 1.8l.4 4.2a4 4 0 0 1-4 4.4H10a4 4 0 0 1-3.3-1.8L4 14.5a1.5 1.5 0 0 1 2.4-1.8L9 15v-4z" fill="currentColor" />
+      </svg>
+      <span>Tekan Terus!</span>
+      <kbd>{{ gamepad ? '○' : 'Spasi' }}</kbd>
     </button>
+    <p class="clash-hint">Adu kuat! Ketuk secepat mungkin sampai lawan kalah</p>
   </div>
   <div v-else-if="hud.stage === 'rush' || hud.stage === 'recover'" class="strike-caption" :class="{ hurt: hud.stage === 'recover' && hud.loser === 'player' && hud.damage }">
     <template v-if="hud.stage === 'rush'">
@@ -94,7 +121,7 @@ const threat = computed(() => {
 .command-deck, .clash-panel, .strike-caption { position: absolute; left: 50%; bottom: max(2.5vh, env(safe-area-inset-bottom)); translate: -50% 0; }
 .command-deck, .command-deck > div { display: flex; justify-content: center; gap: clamp(4px,.65vw,10px); }
 .command-deck { width: 96%; align-items: stretch; }
-.command-deck button, .clash-panel button {
+.command-deck button {
   background: linear-gradient(150deg,#33407b,#131936); border: 2px solid #647abd; border-radius: 8px; box-shadow: 0 4px 0 #080c26;
   font: italic 900 clamp(17px,2vw,27px)/1 var(--headline); text-transform: uppercase; white-space: nowrap;
   min-height: clamp(46px,8.4vh,70px); display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px clamp(8px,1.2vw,24px);
@@ -105,10 +132,87 @@ const threat = computed(() => {
 .command-deck .defenses button { background: #742c50; border-color: var(--rival); }
 .command-deck small { font: 700 clamp(10px,1vw,13px)/1 "Space Grotesk Variable",sans-serif; }
 .command-deck button:disabled { cursor: default; opacity: .64; }
-.clash-panel button { flex-direction: column; padding: 10px 26px; gap: 9px; font-size: clamp(16px,1.5vw,22px); border-color: var(--gold); }
-.clash-panel button:disabled { opacity: 1; }
-.timing { width: 100%; height: 16px; position: relative; background: linear-gradient(90deg,#111632 calc(70% - var(--zone)),#a6e63a calc(70% - var(--zone)) min(100%,70% + var(--zone)),#111632 min(100%,70% + var(--zone))); }
-.timing i { position: absolute; top: -4px; bottom: -4px; width: 5px; background: white; box-shadow: 0 0 5px black; }
+.clash-panel {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 420px);
+}
+.clash-score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, .25);
+  background: rgba(11, 13, 38, .86);
+  font: 700 clamp(12px, 1.5vw, 15px)/1 "Space Grotesk Variable", sans-serif;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.clash-score strong {
+  font: italic 900 clamp(18px, 2.2vw, 24px)/1 var(--headline);
+  color: var(--gold);
+}
+.clash-panel.lead .clash-score strong { color: var(--lime); }
+.clash-panel.behind .clash-score strong { color: var(--rival); }
+.clash-you b { color: var(--lime); font-size: 1.2em; margin-left: 4px; }
+.clash-foe b { color: var(--rival); font-size: 1.2em; margin-right: 4px; }
+.clash-hint {
+  margin: 0;
+  font: 700 clamp(11px, 1.3vw, 13px)/1.1 "Space Grotesk Variable", sans-serif;
+  color: rgba(255, 255, 255, .92);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .85);
+}
+.clash-action {
+  --btn: var(--gold);
+  --lip: #9d750e;
+  width: clamp(112px, 29vh, 160px);
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 50%;
+  border: 4px solid #fff3c0;
+  background: var(--btn);
+  color: var(--ink);
+  box-shadow: 0 6px 0 var(--lip), 0 0 26px color-mix(in srgb, var(--btn) 60%, transparent);
+  font: italic 900 clamp(20px, 2.6vw, 28px)/.95 var(--headline);
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  animation: clash-pulse .42s ease-in-out infinite alternate;
+}
+.clash-panel.lead .clash-action { --btn: var(--lime); --lip: #5e8c20; border-color: #e5ff9c; }
+.clash-panel.behind .clash-action { --btn: var(--rival); --lip: #8a231c; border-color: #ffb3ad; color: white; }
+.clash-action:active { transform: translateY(4px) scale(.98); box-shadow: 0 2px 0 var(--lip); }
+.clash-action kbd {
+  font: 700 12px/1 "Space Grotesk Variable", sans-serif;
+  padding: 3px 7px;
+  background: rgba(11, 13, 38, .22);
+  color: inherit;
+  border-radius: 5px;
+}
+@keyframes clash-pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.035); }
+}
+@media (hover: none) and (pointer: coarse) {
+  .clash-action kbd { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clash-action { animation: none; }
+}
 .strike-caption { --accent: var(--lime); bottom: 6%; white-space: nowrap; pointer-events: none; }
 .strike-caption.hurt { --accent: var(--rival); }
 .strike-caption span { margin-left: .3em; color: var(--accent); }

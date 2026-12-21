@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
+import { attachLan } from './server/lan-server.js';
 import { defineConfig } from 'vite';
 
 // Buat versi otomatis dari isi folder public/audio supaya browser langsung mengambil audio terbaru.
@@ -17,7 +18,11 @@ function computeAudioVersion() {
 }
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), {
+    name: 'gear-lan',
+    configureServer({ httpServer }) { if (httpServer) attachLan(httpServer); },
+    configurePreviewServer({ httpServer }) { attachLan(httpServer); },
+  }],
   define: {
     __AUDIO_VERSION__: JSON.stringify(computeAudioVersion()),
   },
