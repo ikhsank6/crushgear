@@ -187,6 +187,11 @@ export class JurusEffects {
       aura.tint.set(gears[id].color);
       for (const material of [aura.flameMaterial, aura.shell.material, aura.dome.children[0].material,
         aura.emblem.material, ...aura.rings.map(ring => ring.material)]) material.color.copy(aura.tint);
+      if (id === 'phoenix') {
+        // Samakan aksen aura dengan Tail flame & Anodised gold gear Phoenix 3D Blender.
+        aura.flameMaterial.color.setHex(0xf35a15);
+        aura.rings[1].material.color.setHex(0xe7b732);
+      }
       aura.emblem.geometry.dispose();
       aura.emblem.geometry = new THREE.ShapeGeometry(emblemShapes(id));
     });

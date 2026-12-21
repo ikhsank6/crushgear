@@ -400,23 +400,42 @@ def drum(label, center, side, style, plastic, trim, dark):
                 parts.append(lathe("Lug", (x - side * 0.104, y + dy * 0.225, z + dz * 0.225), axis,
                                    [(0, 0.042), (0.097, 0.039)], trim, 8))
     elif style == 'talons':
-        turned("Phoenix hub", [(-0.168, 0.213), (-0.126, 0.247), (0.114, 0.247),
-                               (0.167, 0.221), (0.175, 0.175)], plastic)
-        turned("Recessed wheel face", [(0.161, 0.19), (0.184, 0.176)], dark)
-        turned("Solar hub cap", [(0.176, 0.116), (0.209, 0.125), (0.248, 0.073)], trim, 12)
-        for i in range(6):
-            a = i * pi / 3 + 0.43
+        # Silver radial casting with four open-sided blades, mirrored on the other axle.
+        turned("Wheel seat", [(-0.176, 0.19), (-0.15, 0.254), (-0.11, 0.266),
+                              (0.106, 0.25), (0.158, 0.229), (0.168, 0.211)], plastic, 32)
+        turned("Wheel shadow", [(0.164, 0.201), (0.18, 0.19)], dark)
+        turned("Solar boss", [(0.173, 0.128), (0.204, 0.12), (0.268, 0.055)], trim, 8)
+        for offset in (-0.107, -0.072, -0.037, -0.002, 0.033, 0.068):
+            r = 0.26 - 0.065 * offset
+            turned("Casting line", [(offset, r - 0.006), (offset + 0.005, r), (offset + 0.01, r - 0.006)], plastic, 24)
+        for i in range(4):
+            a = 0.32 + i * pi / 2
             dy, dz = cos(a), sin(a)
-            ridge = box("Hub flute", (x, y + 0.24 * dy, z + 0.24 * dz),
-                        (0.259, 0.042, 0.088), plastic, 0.013)
-            ridge.rotation_euler.x = a
-            parts.append(ridge)
-            if i % 2 == 0:
-                root = (x + side * 0.137, y + 0.158 * dy, z + 0.158 * dz)
-                parts.append(lathe("Gold talon", root, (side, 0.086 * dy, 0.086 * dz),
-                                   [(0, 0.084), (0.057, 0.091), (0.156, 0.073),
-                                    (0.287, 0.038), (0.331, 0.009)], trim, 8))
-                parts.append(lathe("Talon cuff", root, axis, [(0.019, 0.096), (0.058, 0.098)], trim, 10))
+            rib = box("Axial rib", (x, y + 0.247 * dy, z + 0.247 * dz),
+                      (0.297, 0.036, 0.095), plastic, 0.008)
+            rib.rotation_euler.x = a
+            parts.append(rib)
+
+            def tooth(name, profile, width):
+                verts = []
+                for axial, inside, outside, taper in profile:
+                    chamfer = min(0.021, (outside - inside) * 0.29)
+                    for r, w in ((inside, 0), (inside + chamfer, width), (outside - chamfer, width * 0.5),
+                                 (outside, 0), (outside - chamfer, -width * 0.5), (inside + chamfer, -width)):
+                        verts.append((x + side * axial, y + dy * r - dz * w * taper, z + dz * r + dy * w * taper))
+                last = len(verts) - 6
+                faces = [tuple(range(6)), tuple(range(last, last + 6))]
+                for row in range(0, last, 6):
+                    for j in range(6):
+                        k = row + (j + 1) % 6
+                        faces.append((row + j, k, k + 6, row + j + 6))
+                parts.append(mesh_object(name, verts, faces, trim))
+
+            tooth("Raptor claw", [(0.133, 0.048, 0.236, 1), (0.228, 0.06, 0.247, 1),
+                                  (0.306, 0.106, 0.239, 0.91), (0.444, 0.134, 0.224, 0.79),
+                                  (0.664, 0.176, 0.184, 0.035)], 0.066)
+            tooth("Inset barb", [(0.192, 0.042, 0.166, 0.84), (0.276, 0.054, 0.118, 0.86),
+                                 (0.372, 0.054, 0.064, 0.045)], 0.047)
     elif style == 'silver':
         turned("Silver barrel", [(-0.17, 0.20), (-0.145, 0.238), (0.15, 0.238), (0.17, 0.224)], plastic)
         for offset in (-0.135, -0.045, 0.07, 0.14):
@@ -462,7 +481,7 @@ def chassis(style, axle_x, axle_y, surfaces, frame, steel):
             center = (side * axle_x, y, 0.28)
             if shared_drum is None:
                 wheel = drum(label + "_" + end, center, side, style, *surfaces)
-                if style == 'lance':
+                if style in ('lance', 'talons'):
                     shared_drum = wheel
             else:
                 wheel = shared_drum.copy()
@@ -1097,113 +1116,205 @@ def raijin():
 
 
 def phoenix():
-    blue = material("Sapphire blue", "#1244b2", 0.25, 0.25, 0.3)
-    navy = material("Midnight blue", "#121d49", 0.28, 0.32)
-    white = material("Ivory enamel", "#f9f7ed", 0.19, 0.26, 0.2)
-    silver = material("Silver vanes", "#b7becb", 0.67, 0.31)
-    steel = material("Dark steel", "#626d7e", 0.62, 0.32)
-    black = material("Carbon", "#141622", 0.23, 0.39)
-    gold = material("Solar gold", "#e5aa2c", 0.62, 0.27, 0.18)
-    orange = material("Flare enamel", "#fa682a", 0.21, 0.26)
-    ruby = material("Ruby transfers", "#b51e23", 0.26, 0.29)
-    lens = material("Jade glass", "#79e3c6", 0.28, 0.18, 0.36)
-    chassis('talons', 0.793, (-0.618, 0.586), (silver, gold, steel), black, steel)
+    bpy.context.scene["edge_segments"] = 1
+    blue = material("Cobalt pearl", "#092da9", 0.44, 0.245, 0.42)
+    edge = material("Blue facet", "#2653ce", 0.48, 0.23, 0.38)
+    navy = material("Midnight wing", "#101944", 0.35, 0.33)
+    silver = material("Satin silver", "#adb4c1", 0.70, 0.29, 0.18)
+    bright = material("Blade edge", "#eef2fb", 0.58, 0.245)
+    steel = material("Folded steel", "#666e81", 0.74, 0.29)
+    black = material("Intake shadow", "#090b19", 0.10, 0.52)
+    gold = material("Anodised gold", "#e7b732", 0.69, 0.25, 0.19)
+    amber = material("Yellow enamel", "#ffc024", 0.28, 0.28)
+    orange = material("Tail flame", "#f35a15", 0.28, 0.28)
+    ruby = material("Ruby lacquer", "#b00e28", 0.37, 0.22, 0.52)
+    scarlet = material("Ruby facet", "#ec2336", 0.28, 0.24, 0.31)
+    burgundy = material("Claret rim", "#520f20", 0.32, 0.32)
+    jade = material("Jade lens", "#008859", 0.42, 0.17, 0.48)
+    chassis('talons', 0.759, (-0.304, 0.448), (silver, gold, steel), black, steel)
 
-    # Articulated nose: a low split spearhead between a pair of folded cheek guards.
-    box("Jaw carrier", (0, -0.994, 0.289), (0.882, 0.341, 0.267), black, 0.053)
-    cylinder("Jaw pivot", (0, -1.184, 0.313), 0.191, 0.169, steel, vertices=16)
-    point = [(-2.161, 0.016, 0.078, 0.083, 0.092, 0.01), (-1.868, 0.165, 0.089, 0.132, 0.168, 0.077),
-             (-1.608, 0.19, 0.111, 0.186, 0.235, 0.119), (-1.24, 0.156, 0.157, 0.236, 0.303, 0.085)]
-    lance = loft("Phoenix lance", point, silver, 0.012)
-    gilding = decal("Gilded spear", point, [(0, -2.033), (0.032, -1.81), (0.111, -1.585), (0.072, -1.622),
-                                  (0.077, -1.302), (-0.077, -1.302), (-0.072, -1.622),
-                                  (-0.111, -1.585), (-0.032, -1.81)], gold, 0.007)
-    spine = blade("Lance spine", [(0, -1.24, 0.304), (0, -1.56, 0.267), (0, -1.992, 0.138)],
-                  [0.079, 0.059, 0], 0.042, gold)
-    join_as("thrust_lance", [lance, gilding, spine])
+    # The sword slides through a fixed guide. Leave enough blade inside it for the full stroke.
+    box("Scabbard", (0, -0.839, 0.26), (0.51, 0.39, 0.25), steel, 0.038)
+    box("Scabbard throat", (0, -1.03, 0.26), (0.363, 0.045, 0.195), black, 0.013)
+    sword = [(-2.39, 0.009, 0.095, 0.103, 0.109, 0.006),
+             (-2.058, 0.144, 0.097, 0.145, 0.198, 0.042),
+             (-1.925, 0.098, 0.117, 0.164, 0.206, 0.044),
+             (-1.254, 0.127, 0.173, 0.227, 0.294, 0.055),
+             (-1.141, 0.148, 0.177, 0.257, 0.329, 0.07),
+             (-0.818, 0.15, 0.18, 0.26, 0.335, 0.07)]
+    weapon = [loft("Falcon lance", sword, silver, 0.005),
+              blade("Gilded fuller", [(0, -0.848, 0.337), (0, -1.146, 0.34), (0, -1.922, 0.211),
+                                      (0, -2.069, 0.209), (0, -2.35, 0.122)],
+                    [0.143, 0.155, 0.017, 0.125, 0.002], 0.04, gold)]
     for side in (-1, 1):
-        cylinder("Jaw hinge", (side * 0.254, -1.157, 0.313), 0.151, 0.29, silver, True, 16)
-        cylinder("Hinge band", (side * 0.185, -1.157, 0.313), 0.156, 0.029, steel, True, 16, 0.004)
-        knuckle = cylinder("Prong knuckle", (side * 0.254, -1.157, 0.313), 0.07, 0.34, gold, True, 12)
-        prong = blade("Split prong", [(side * 0.237, -1.15, 0.286), (side * 0.305, -1.356, 0.265),
-                                      (side * 0.264, -1.604, 0.196), (side * 0.144, -1.79, 0.135)],
-                      [0.182, 0.141, 0.129, 0], 0.116, silver)
-        join_as("snap_" + ("left" if side < 0 else "right"), [knuckle, prong])
-        shield = [(-1.153, 0.198), (-1.137, 0.36), (-1.232, 0.557), (-1.505, 0.437),
-                  (-1.687, 0.223), (-1.532, 0.096), (-1.218, 0.113)]
-        def guard(name, shape, mat, offset, thickness):
-            fin(name, shape, side * (0.647 + offset), thickness, mat, -side * 0.68,
-                0.016 if not offset else 0, 0.10)
-        guard("Silver shield", shield, silver, 0, 0.081)
-        guard("Shield lining", inset(shield, 0.864), white, 0.043, 0.009)
-        guard("Ember shield", inset(shield, 0.755), gold, 0.049, 0.009)
-        guard("Lower plumage", [(-1.245, 0.204), (-1.426, 0.264), (-1.591, 0.222),
-                                (-1.507, 0.168), (-1.292, 0.157)], ruby, 0.055, 0.008)
-        guard("Upper plumage", [(-1.252, 0.478), (-1.46, 0.385), (-1.563, 0.281),
-                                (-1.377, 0.321), (-1.41, 0.358), (-1.297, 0.353)], orange, 0.055, 0.008)
-        for radius, offset, mat in ((0.074, 0.057, white), (0.051, 0.073, lens)):
-            lathe("Shield lens", (side * 0.516, -1.322, 0.293), (side, 0, 0.68),
-                  [(offset - 0.018, radius), (offset, radius), (offset + 0.009, radius * 0.87)], mat, 16)
+        for a, b in zip(sword, sword[1:]):
+            outline = [(side * sec[1], sec[0], sec[3] + 0.002) for sec in (a, b)]
+            outline += [(side * (sec[1] * 0.65 + sec[5] * 0.35), sec[0],
+                         sec[3] * 0.65 + sec[4] * 0.35 + 0.002) for sec in (b, a)]
+            weapon.append(marking("Honed edge", outline, bright))
+        weapon.append(blade("Point channel", [(side * 0.143, -2.06, 0.132),
+                                               (side * 0.016, -2.358, 0.109)],
+                            [0.034, 0.006], 0.012, steel, (0, 0, 1)))
+    join_as("thrust_lance", weapon)
 
-    # Pearl beak with orange chevrons and three dark intake slots on each side.
-    loft("Inner fairing", [(-1.219, 0.085, 0.429, 0.492, 0.551, 0.05),
-                           (-0.67, 0.407, 0.401, 0.64, 0.751, 0.236),
-                           (0.032, 0.46, 0.427, 0.772, 0.883, 0.311),
-                           (0.967, 0.381, 0.452, 0.635, 0.698, 0.298)], navy)
-    hood = [(-1.313, 0.047, 0.517, 0.541, 0.569, 0.031), (-1.059, 0.202, 0.503, 0.606, 0.706, 0.161),
-            (-0.678, 0.346, 0.546, 0.701, 0.875, 0.269), (-0.319, 0.378, 0.63, 0.809, 0.995, 0.298),
-            (0.089, 0.323, 0.705, 0.847, 1.048, 0.196)]
-    loft("Ivory beak", hood, white, 0.016)
-    decal("Golden beak", hood, [(0, -1.288), (0.067, -1.069), (0, -0.875), (-0.067, -1.069)], gold, 0.006)
-    for side in (-1, 1):
-        for i in range(3):
-            x = 0.062 + i * 0.058
-            y = -1.054 + i * 0.068
-            decal("Triple intake", hood, [(side * x, y), (side * (x + 0.036), y + 0.037),
-                                          (side * (x + 0.066), y + 0.185), (side * (x + 0.025), y + 0.14)], black, 0.005)
-        for name, outline, mat, lift in [
-            ("Orange blaze", [(0.042, -0.876), (0.246, -0.595), (0.261, -0.319), (0.219, -0.105),
-                              (0.143, -0.061), (0.188, -0.319), (0.191, -0.495)], orange, 0.017),
-            ("Gold keyline", [(0.027, -0.819), (0.172, -0.486), (0.118, -0.081),
-                              (0.152, -0.183), (0.137, -0.503)], gold, 0.017),
-            ("Blue border", [(0.046, -0.909), (0.257, -0.648), (0.275, -0.463),
-                             (0.24, -0.63)], blue, 0.009)]:
-            decal(name, hood, [(side * x, y) for x, y in outline], mat, lift)
+    # The two red-and-gold bucklers hinge independently of the sword.
+    for s, label in ((-1, "left"), (1, "right")):
+        cylinder("Silver hinge", (s * 0.267, -0.835, 0.289), 0.134, 0.251, steel, True, 16, 0.013)
+        pivot = cylinder("Jaw pin", (s * 0.294, -0.911, 0.289), 0.097, 0.285, gold, True, 12, 0.008)
+        parts = [pivot, rail("Cheek arm", (s * 0.28, -0.899, 0.278), (s * 0.316, -1.159, 0.192),
+                             0.13, 0.128, silver, 0.012)]
+        shield = [(-1.291, 0.158), (-1.254, 0.302), (-1.178, 0.439), (-1.046, 0.564),
+                  (-0.849, 0.613), (-0.722, 0.507), (-0.689, 0.29), (-0.766, 0.118),
+                  (-0.951, 0.077), (-1.109, 0.086)]
 
-    # A raised silver dorsal blade spans the gap above the dark center of the shell.
-    box("Motor core", (0, 0.595, 0.694), (0.601, 0.93, 0.298), black, 0.05)
-    for y in (0.282, 0.404, 0.526, 0.648, 0.77, 0.892):
-        box("Cooling vane", (0, y, 0.846), (0.512, 0.038, 0.057), steel, 0.007)
-    fin("Crest mount", [(-0.134, 0.853), (0.165, 1.045), (0.62, 1.154),
-                        (0.722, 0.985), (0.406, 0.767)], 0, 0.193, navy, bevel=0.023)
-    crest = [(-0.936, 0.749), (-0.626, 0.957), (-0.149, 1.141), (0.362, 1.294),
-             (0.842, 1.351), (0.977, 1.309), (0.801, 1.146), (0.596, 1.095),
-             (0.296, 1.099), (-0.122, 1.007), (-0.608, 0.877)]
-    fin("Silver crown", crest, 0, 0.081, silver, bevel=0.019)
-    for side in (-1, 1):
-        fin("Crown bevel", [(-0.476, 0.98), (0.188, 1.178), (0.843, 1.291), (0.711, 1.194),
-                            (0.375, 1.17), (0.087, 1.124)], side * 0.042, 0.004, steel, bevel=0)
-        cylinder("Crest pin", (side * 0.093, 0.403, 1.002), 0.066, 0.043, silver, True, 12, 0.007)
-        fin("Wing foundation", [(-1.052, 0.513), (-0.533, 0.786), (0.307, 0.918), (1.126, 0.748),
-                                (0.927, 0.457), (-0.38, 0.454)], side * 0.394, 0.152, blue, side * 0.136)
-        for i in range(3):
-            # Staggered feather shells with inclined, layered inlays.
-            start = (-1.087, -0.416, 0.075)[i]
-            length = (1.018, 1.374, 1.272)[i]
-            x = (0.427, 0.409, 0.36)[i]
-            h = (0, 0.031, 0.011)[i]
-            def feather(name, shape, material, offset, width):
-                fin(name, [(start + y * length, z + h) for y, z in shape], side * (x + offset),
-                    width, material, side * 0.305, 0.012 if not offset else 0, 0.48 + h)
-            feather("Sapphire feather", [(0, 0.509), (0.197, 0.735), (0.601, 0.876), (0.853, 1.023),
-                                         (0.927, 1.024), (0.898, 0.846), (1, 0.889), (0.984, 0.714),
-                                         (0.545, 0.65), (0.199, 0.494)], blue, 0, 0.067)
-            shape = [(0.157, 0.599), (0.244, 0.707), (0.632, 0.848), (0.872, 0.973),
-                     (0.839, 0.795), (0.558, 0.738), (0.491, 0.683), (0.398, 0.687)]
-            for scale, mat, offset in ((1.09, navy, 0.034), (1, white, 0.04), (0.862, orange if i else gold, 0.046)):
-                feather("Flame feather", inset(shape, scale), mat, offset, 0.007)
-        rail("Tail frame", (side * 0.267, 0.706, 0.64), (side * 0.441, 1.15, 0.794), 0.151, 0.121, blue)
-        box("Tail light", (side * 0.266, 1.029, 0.564), (0.148, 0.091, 0.062), ruby, 0.015)
+        def cheek_x(y, z):
+            return 0.563 + (y + 0.91) * 0.42 - (z - 0.29) * 0.245
+
+        sticker = side_panel(s, "Cheek shield", shield, cheek_x, 0.096, silver, 0.015)
+        parts.append(bpy.context.object)
+        parts.append(sticker(inset(shield, 0.85), burgundy))
+        parts.append(sticker(inset(shield, 0.78), ruby, 2))
+        parts.append(sticker([(-1.212, 0.256), (-1.094, 0.419), (-0.874, 0.544),
+                              (-0.789, 0.473), (-0.874, 0.386)], scarlet, 3))
+        wing = [(-1.19, 0.237), (-1.038, 0.355), (-1.031, 0.457), (-0.983, 0.479),
+                (-0.978, 0.443), (-0.942, 0.463), (-0.938, 0.498), (-0.891, 0.522),
+                (-0.889, 0.467), (-0.855, 0.484), (-0.851, 0.511), (-0.813, 0.473),
+                (-0.827, 0.388), (-0.946, 0.351)]
+        for shape in (wing, [(y, 0.212 - (z - 0.237) * 0.43 + (y + 1.19) * 0.238) for y, z in wing]):
+            parts.append(sticker(inset(shape, 1.05), burgundy, 4))
+            parts.append(sticker(shape, gold, 5))
+        parts.append(sticker([(-1.276, 0.176), (-0.727, 0.39), (-0.709, 0.285)], silver, 6))
+        parts.append(sticker([(-1.238, 0.185), (-0.899, 0.296), (-0.899, 0.318)], ruby, 7))
+        axis = (s, -0.42, 0.245)
+        origin = (s * cheek_x(-0.917, 0.308), -0.917, 0.308)
+        for r, t, mat in ((0.08, 0.016, steel), (0.067, 0.027, bright), (0.046, 0.038, jade)):
+            parts.append(lathe("Jade medallion", origin, axis, [(t - 0.016, r), (t, r), (t + 0.012, r * 0.79)], mat, 16))
+        guard = join_as("snap_" + label, parts)
+        guard.location.y += 0.076
+
+    # Dark recessed helmet under the open silver grille.
+    loft("Helmet liner", [(-0.875, 0.043, 0.392, 0.432, 0.495, 0.025),
+                          (-0.693, 0.086, 0.366, 0.698, 0.788, 0.051),
+                          (-0.295, 0.313, 0.395, 0.824, 0.996, 0.216),
+                          (-0.114, 0.397, 0.412, 0.96, 1.094, 0.241),
+                          (0.207, 0.402, 0.426, 0.91, 1.023, 0.238),
+                          (0.885, 0.321, 0.437, 0.608, 0.702, 0.255)], black, 0.014)
+    for s in (-1, 1):
+        def mask(u, v, layer=0):
+            return (s * (0.029 + 0.338 * u + 0.017 * v + layer * 0.71),
+                    -0.899 + 0.507 * u + 0.128 * v - layer * 0.54,
+                    0.459 + 0.158 * u + v * (0.361 + 0.037 * u) + layer * 0.2)
+
+        def frame(name, u0, u1, v0, v1, mat, layer=0):
+            pts = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+            verts = [mask(u, v, d) for d in (layer - 0.045, layer) for u, v in pts]
+            mesh_object(name, verts, [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5),
+                                       (2, 3, 7, 6), (3, 0, 4, 7)], mat, 0.005)
+
+        frame("Recessed grille", 0, 1, 0, 1, black, -0.042)
+        frame("Lower jaw", 0, 1, 0, 0.155, silver)
+        frame("Visor rim", 0, 1, 0.838, 1, bright)
+        for left, right in ((0, 0.117), (0.32, 0.439), (0.598, 0.713), (0.851, 1)):
+            frame("Faceplate rib", left, right, 0.15, 0.848, silver)
+        # Convex crimson lenses share the sloped upper edge of the mask.
+        eye = [mask(0.005, 1.006, 0.012), mask(0.963, 1.006, 0.012),
+               (s * 0.353, -0.139, 1.124), (s * 0.224, -0.213, 1.168),
+               (s * 0.084, -0.393, 1.083)]
+        panel("Visor gasket", eye, burgundy, 0.025, 0.006)
+        center = Vector((s * 0.222, -0.432, 1.058))
+        rim = [Vector(v) + Vector((0, 0, 0.027)) for v in eye]
+        for i, p in enumerate(rim):
+            q = rim[(i + 1) % len(rim)]
+            marking("Faceted eye", [p, q, center], scarlet if i in (1, 2) else ruby, (s, -1, 1))
+        for i in (0, 1):
+            p, q = rim[i], rim[i + 1]
+            up = Vector((s * 0.004, -0.004, 0.003))
+            marking("White eye chevron", [p.lerp(center, 0.11) + up, q.lerp(center, 0.11) + up,
+                                          q.lerp(center, 0.394 if i == 0 else 0.166) + up,
+                                          p.lerp(center, 0.168 if i == 0 else 0.394) + up], bright, (s, -1, 1))
+        panel("Temple armour", [mask(0.94, 0.06), mask(0.94, 0.94), (s * 0.341, -0.166, 1.124),
+                                 (s * 0.404, 0.031, 0.747)], steel, 0.025)
+
+    # Continuous central ridge, from the pointed beak to the split silver crest.
+    keel = [(-1.017, 0.013, 0.415, 0.45, 0.476, 0.006),
+            (-0.896, 0.041, 0.418, 0.538, 0.591, 0.011),
+            (-0.763, 0.061, 0.573, 0.839, 0.917, 0.016),
+            (-0.451, 0.083, 0.847, 1.069, 1.142, 0.021),
+            (-0.148, 0.085, 1.032, 1.21, 1.285, 0.018),
+            (0.315, 0.068, 1.116, 1.323, 1.411, 0.011),
+            (0.714, 0.052, 1.251, 1.398, 1.461, 0.009),
+            (1.141, 0.005, 1.523, 1.53, 1.539, 0.003)]
+    loft("Silver fire crest", keel, silver, 0.007)
+    blade("Gold beak", [(0, -1.015, 0.457), (0, -0.92, 0.595), (0, -0.78, 0.899)],
+          [0, 0.036, 0.008], 0.03, gold)
+    blade("Crown highlight", [(0, y, z + 0.003) for y, _, _, _, z, _ in keel[2:]],
+          [0.03, 0.041, 0.039, 0.027, 0.022, 0.001], 0.018, bright)
+    fin("Lower crest spur", [(0.222, 1.113), (0.594, 1.156), (1.106, 1.398),
+                             (0.662, 1.309), (0.346, 1.289)], 0, 0.055, steel, bevel=0.004)
+    fin("Crown support", [(-0.05, 0.974), (0.132, 1.186), (0.663, 1.268),
+                          (0.509, 0.885)], 0, 0.134, navy, bevel=0.011)
+    for y in (0.481, 0.592, 0.703, 0.814):
+        box("Jet exhaust", (0, y, 0.954 - (y - 0.481) * 0.5), (0.546, 0.045, 0.068), steel, 0.009)
+    for s in (-1, 1):
+        outline = [(s * x, y, z) for x, y, z in [(0.082, -0.355, 1.121), (0.068, 0.317, 1.375),
+                                                 (0.051, 0.721, 1.414), (0.013, 1.063, 1.512),
+                                                 (0.055, 0.627, 1.283), (0.074, 0.038, 1.17)]]
+        marking("Crest bevel", outline, steel, (s, 0, 0))
+        cylinder("Crest pin", (s * 0.069, 0.271, 1.061), 0.051, 0.021, silver, True, 12, 0.005)
+        side_panel(s, "Blue underwing", [(-0.89, 0.449), (-0.48, 0.85), (0.019, 0.977),
+                                        (0.733, 0.879), (1.094, 0.733), (0.897, 0.472), (-0.57, 0.362)],
+                   lambda y, z: 0.429 + 0.06 * z, 0.116, navy)
+        # The high, very thin blue horns frame the mask. Their tips lean away from the visor.
+        horn = [(-0.938, 0.498), (-0.927, 0.609), (-0.69, 0.769), (-0.436, 1.007),
+                (-0.248, 1.239), (0.167, 1.435), (0.093, 1.126), (0.258, 1.176),
+                (-0.072, 0.787), (-0.346, 0.612), (-0.621, 0.589)]
+        def horn_x(y, z):
+            return 0.383 + (z - 0.46) * 0.67 - (y + 0.99) * 0.269
+        horn_paint = side_panel(s, "Swept face horn", horn, horn_x, 0.048, blue, 0.007)
+        horn_paint([(-0.909, 0.573), (-0.71, 0.706), (-0.469, 0.927), (-0.248, 1.14),
+                    (0.114, 1.388), (-0.22, 1.121), (-0.442, 0.898), (-0.712, 0.678)], edge)
+        horn_paint([(-0.882, 0.535), (-0.662, 0.68), (-0.353, 0.89), (-0.148, 1.072),
+                    (-0.226, 0.926), (-0.034, 1.054), (-0.313, 0.766), (-0.596, 0.629)], amber)
+        # Long side feather and short upper spur have independent relief and paint.
+        wing = [(-0.54, 0.474), (-0.352, 0.666), (-0.013, 0.849), (0.244, 1.061),
+                (0.257, 0.965), (0.481, 1.225), (1.278, 1.352), (1.065, 1.094),
+                (1.352, 1.201), (1.095, 0.886), (0.633, 0.722), (0.451, 0.576),
+                (0.177, 0.557), (-0.101, 0.472)]
+        paint = side_panel(s, "Phoenix wing", wing,
+                           lambda y, z: 0.539 + (z - 0.5) * 0.22 - (y + 0.5) * 0.145,
+                           0.063, blue, 0.009)
+        paint([(-0.445, 0.509), (-0.076, 0.741), (0.194, 0.984), (0.207, 0.898),
+               (0.573, 1.153), (0.432, 0.864), (0.114, 0.649), (-0.094, 0.564)], amber)
+        paint([(0.368, 1.025), (0.509, 1.174), (1.162, 1.299), (1.006, 1.044),
+               (0.506, 0.815), (0.681, 1.09)], orange)
+        paint([(0.39, 0.769), (0.988, 1.042), (1.227, 1.137), (1.042, 0.948),
+               (0.576, 0.755)], edge)
+        paint([(0.464, 0.79), (1.165, 1.093), (1.033, 0.978), (0.638, 0.784)], amber, 2)
+        # Low swept vanes above the axles, distinct from the upright wings.
+        shard = [(-0.638, 0.455), (-0.284, 0.596), (0.373, 0.77), (1.157, 0.939),
+                 (0.819, 0.708), (0.477, 0.533), (0.194, 0.429)]
+        paint = side_panel(s, "Lower wing", shard, lambda y, z: 0.56 + 0.175 * (z - 0.53),
+                           0.061, edge, 0.008)
+        paint([(-0.432, 0.472), (-0.139, 0.59), (0.516, 0.751), (1.024, 0.886),
+               (0.797, 0.749), (0.391, 0.571), (0.19, 0.489)], gold)
+        paint([(-0.132, 0.551), (0.437, 0.69), (0.774, 0.774), (0.424, 0.648)], bright, 2)
+        # Split spine over the black engine, under the crown.
+        panel("Dorsal vane", [(s * 0.09, -0.348, 1.077), (s * 0.346, -0.115, 1.086),
+                              (s * 0.377, 0.623, 0.959), (s * 0.135, 0.495, 1.084)],
+              navy, 0.04, 0.005)
+        panel("Fire inlay", [(s * 0.151, -0.213, 1.138), (s * 0.298, 0.003, 1.124),
+                             (s * 0.309, 0.266, 1.098), (s * 0.201, 0.1, 1.129)],
+              orange, 0.009)
+        rail("Rear brace", (s * 0.367, 0.186, 0.773), (s * 0.272, 1.028, 0.901),
+             0.117, 0.122, blue)
+        panel("Tail cover", [(s * 0.069, 0.122, 1.006), (s * 0.321, 0.052, 0.952),
+                             (s * 0.355, 0.855, 0.894), (s * 0.129, 1.074, 0.915)],
+              blue, 0.052, 0.008)
+        marking("Upper flame", [(s * x, y, 1.072 - y * 0.099 - x * 0.066) for x, y in
+                [(0.141, 0.264), (0.27, 0.459), (0.307, 0.796), (0.158, 0.975),
+                 (0.228, 0.71), (0.149, 0.783)]], amber)
+        box("Tail lamp", (s * 0.284, 0.988, 0.43), (0.189, 0.098, 0.071), ruby, 0.009)
+    finish_painted_model()
 
 
 def cutter_link(name, enamel, black, graphite, pin, edge):

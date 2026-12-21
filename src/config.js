@@ -57,9 +57,9 @@ export const gears = {
     halfWidth: 1.31, rear: 1.3, front: 2.1,
   },
   phoenix: {
-    name: 'Phoenix', type: 'Serbuan cepat', jurus: 'Cakar Surya', color: '#ff8851',
+    name: 'Phoenix', type: 'Serbuan cepat', jurus: 'Cakar Surya', color: '#4672f5',
     stats: [5, 3, 4], mass: 1.1, speed: 7.35, steering: 2.76, acceleration: 7.45, boost: 5.65,
-    halfWidth: 1.26, rear: 1.35, front: 2.16,
+    halfWidth: 1.42, rear: 1.35, front: 2.39,
   },
   tyrex: {
     name: 'Tyrex', type: 'Penghancur baja', jurus: 'Rahang Baja', color: '#ff596b',

@@ -9,7 +9,8 @@ import { OPENING, OpeningShow, openingPose, pickOpeningRival } from '../src/open
 import { battleFrame, flingPose, Graphics, makeStadium, trimAbove } from '../src/renderer.js';
 import { BufferAttribute, BufferGeometry, Group, Scene } from 'three';
 import { SUMMON, spirits as guardians } from '../src/jurus.js';
-import { gearIds } from '../src/config.js';
+import { gearIds, gears } from '../src/config.js';
+import { JurusEffects } from '../src/effects.js';
 import { Spirits } from '../src/spirits.js';
 import { createResultSaver } from '../src/results.js';
 import { enterLandscape } from '../src/fullscreen.js';
@@ -163,9 +164,18 @@ test('a second jurus summons its own spirit even while the first is still fading
 test('the phoenix jurus summons a bird that rises over its gear and dives onto the rival', () => {
   const scene = new Scene();
   const summoned = new Spirits(scene);
-  summoned.summon('phoenix', '#ff8851', { x: -6, z: 0 }, { x: 6, z: 0 });
+  summoned.summon('phoenix', gears.phoenix.color, { x: -6, z: 0 }, { x: 6, z: 0 });
   assert.ok(summoned.bird, 'a phoenix, not one of the knights');
   assert.ok(!summoned.knight);
+  assert.equal(gears.phoenix.color, '#4672f5');
+  assert.equal(summoned.colors.skin.phoenixSilver.color.getHexString(), 'adb4c1');
+  assert.equal(summoned.colors.skin.phoenixCobalt.color.getHexString(), '092da9');
+  assert.equal(summoned.colors.skin.phoenixBlueFacet.color.getHexString(), '2653ce');
+  assert.equal(summoned.colors.skin.phoenixGold.color.getHexString(), 'e7b732');
+  assert.equal(summoned.colors.skin.phoenixRuby.color.getHexString(), 'b00e28');
+  assert.equal(summoned.colors.phoenixFlame.color.getHexString(), 'f35a15');
+  assert.equal(summoned.colors.phoenixAmber.color.getHexString(), 'ffc024');
+  assert.equal(summoned.colors.phoenixEye.color.getHexString(), 'ec2336');
 
   summoned.pose(SUMMON.rise);
   const risen = summoned.bird.root.position.clone();
@@ -179,6 +189,14 @@ test('the phoenix jurus summons a bird that rises over its gear and dives onto t
   assert.ok(!summoned.bird && summoned.knight);
   summoned.clear();
   assert.equal(scene.children.length, 0);
+
+  const effects = new JurusEffects(scene);
+  effects.setup(['phoenix', 'lincah']);
+  assert.equal(effects.auras[0].tint.getHexString(), '4672f5');
+  assert.equal(effects.auras[0].flameMaterial.color.getHexString(), 'f35a15');
+  assert.equal(effects.auras[0].rings[1].material.color.getHexString(), 'e7b732');
+  effects.setup(['lincah', 'phoenix']);
+  assert.equal(effects.auras[0].flameMaterial.color.getHexString(), '61b5ff');
 });
 
 test('the tyrex jurus summons a fanged wolf that brings wind and lightning onto the rival', () => {

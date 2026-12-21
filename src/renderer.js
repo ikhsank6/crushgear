@@ -22,7 +22,7 @@ const garageAngles = {
   'black-skyfang': { yaw: 0.71, elevation: 0.58 },
   genta: { yaw: 0.55, elevation: 0.65 },
   nadi: { yaw: -0.57, elevation: 0.62 },
-  phoenix: { yaw: -0.48, elevation: 0.52 },
+  phoenix: { yaw: -0.69, elevation: 0.55 },
   tyrex: { yaw: -0.28, elevation: 0.39 },
   mantis: { yaw: 0.62, elevation: 0.6 },
   onyx: { yaw: -0.83, elevation: 0.44 },

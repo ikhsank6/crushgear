@@ -230,19 +230,51 @@ function makeKnight(colors, twinBlades) {
   return { root, arms, sword, offhand, capeGeometry, capeRest };
 }
 
+// Warna roh Phoenix diambil langsung dari material gear phoenix 3D di blender/build_assets.py.
+function phoenixPalette(colors) {
+  const skin = colors.skin;
+  if (!skin.phoenixCobalt) {
+    const cobalt = surface(new THREE.Color(0x092da9), { metalness: 0.44, roughness: 0.245, rim: 0x2653ce, strength: 0.9, glow: 0.38 });
+    cobalt.emissive.setHex(0x2653ce);
+    const blueFacet = surface(new THREE.Color(0x2653ce), { metalness: 0.48, roughness: 0.23, rim: 0xeef2fb, strength: 0.65, glow: 0.26 });
+    const silver = surface(new THREE.Color(0xadb4c1), { metalness: 0.7, roughness: 0.29, rim: 0xeef2fb, strength: 0.65, glow: 0.16 });
+    const gold = surface(new THREE.Color(0xe7b732), { metalness: 0.69, roughness: 0.25, rim: 0xffc024, strength: 0.55, glow: 0.2 });
+    const ruby = surface(new THREE.Color(0xb00e28), { metalness: 0.37, roughness: 0.22, rim: 0xec2336, strength: 0.65, glow: 0.2 });
+    // Simpan material di `skin` dan `colors` agar ikut memudar di pose() dan dibuang di clear().
+    Object.assign(skin, {
+      phoenixCobalt: cobalt,
+      phoenixBlueFacet: blueFacet,
+      phoenixSilver: silver,
+      phoenixGold: gold,
+      phoenixRuby: ruby,
+    });
+    colors.phoenixEye = energy(0xec2336, 1);
+    colors.phoenixFlame = energy(0xf35a15, 0.75);
+    colors.phoenixAmber = energy(0xffc024, 0.95);
+    colors.phoenixBlueRing = energy(0x2653ce, 0.85);
+  }
+  return {
+    body: { body: skin.phoenixSilver, gold: skin.phoenixGold, red: skin.phoenixRuby, hot: colors.phoenixEye },
+    wing: { body: skin.phoenixCobalt, gold: skin.phoenixGold, red: skin.phoenixBlueFacet, hot: colors.phoenixFlame },
+    plume: { body: skin.phoenixCobalt, gold: skin.phoenixGold },
+    tip: { gold: skin.phoenixGold, red: skin.phoenixRuby, hot: colors.phoenixAmber },
+  };
+}
+
 function makePhoenix(colors) {
+  const palette = phoenixPalette(colors);
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
-  model(root, 'phoenix_body', colors.skin);
+  model(root, 'phoenix_body', palette.body);
 
   // Sayap dimodel untuk sisi kanan; sisi kiri adalah cerminannya.
   const wings = [-1, 1].map(side => {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.55, 0.45, 0.25);
-    model(shoulder, 'phoenix_wing_inner', colors.skin).scale.x = side;
+    model(shoulder, 'phoenix_wing_inner', palette.wing).scale.x = side;
     const elbow = new THREE.Group();
     elbow.position.set(side * 2.5, 0.7, 0);
-    model(elbow, 'phoenix_wing_outer', colors.skin).scale.x = side;
+    model(elbow, 'phoenix_wing_outer', palette.wing).scale.x = side;
     shoulder.add(elbow);
     root.add(shoulder);
     return { shoulder, elbow, side };
@@ -251,16 +283,17 @@ function makePhoenix(colors) {
   // Lima ekor panjang; tiap ruas diberi gelombang sendiri.
   const tails = [-2, -1, 0, 1, 2].map(spread => {
     const links = Array.from({ length: spread % 2 ? 6 : 8 }, (_, index) => {
-      const link = model(root, 'phoenix_plume', colors.skin);
+      const link = model(root, 'phoenix_plume', palette.plume);
       link.scale.setScalar(1 - index * 0.06);
       return link;
     });
-    links.push(model(root, 'phoenix_plume_tip', colors.skin));
+    links.push(model(root, 'phoenix_plume_tip', palette.tip));
     return { spread, links };
   });
 
-  // Lidah api di belakang badan.
-  const flames = Array.from({ length: 9 }, (_, index) => part(root, cone(0.28, 1.6, 5), colors.glow,
+  // Lidah api di belakang badan mengikuti Tail flame & Yellow enamel gear Phoenix.
+  const flames = Array.from({ length: 9 }, (_, index) => part(root, cone(0.28, 1.6, 5),
+    index % 2 ? colors.phoenixFlame : colors.phoenixAmber,
     [Math.sin(index * 2.4) * 0.9, Math.cos(index * 1.7) * 0.6, -1.2 - index * 0.45], [-Math.PI / 2, 0, 0]));
   return { root, wings, tails, flames };
 }
@@ -298,16 +331,16 @@ function makeImpact(kind, colors, fade) {
         [Math.cos(angle) * 2.2, height / 2, Math.sin(angle) * 2.2], [Math.sin(angle) * 0.45, 0, -Math.cos(angle) * 0.45]);
     }
   } else if (kind === 'phoenix') {
+    phoenixPalette(colors);
     for (let i = 0; i < 16; i++) {
       const angle = i / 16 * Math.PI * 2;
       const height = 2 + (i % 4) * 0.7;
       const reach = i % 2 ? 2.4 : 1.4;
-      part(group, cone(0.55, height, 5), i % 2 ? colors.glow : colors.hot,
+      part(group, cone(0.55, height, 5), i % 2 ? colors.phoenixFlame : colors.phoenixAmber,
         [Math.cos(angle) * reach, height / 2, Math.sin(angle) * reach], [Math.sin(angle) * 0.3, 0, -Math.cos(angle) * 0.3]);
     }
-    for (const radius of [2.9, 3.7]) {
-      part(group, new THREE.TorusGeometry(radius, 0.13, 6, 48), colors.gold, [0, 0.2, 0], [Math.PI / 2, 0, 0]);
-    }
+    part(group, new THREE.TorusGeometry(2.9, 0.13, 6, 48), colors.phoenixBlueRing, [0, 0.2, 0], [Math.PI / 2, 0, 0]);
+    part(group, new THREE.TorusGeometry(3.7, 0.13, 6, 48), colors.phoenixAmber, [0, 0.2, 0], [Math.PI / 2, 0, 0]);
   } else {
     const bolt = (offset, radius) => zigzag([0, 0, 0], [0, 14.4, 0], offset, radius, 10);
     part(group, jagged(bolt(0, 0.7), 0.11), colors.hot);
@@ -407,7 +440,10 @@ export class Spirits {
     const after = clamp((time - total) / SPIRIT_FADE);
     const clock = calm ? 0 : time;
     this.fade.value = (1 - after) * clamp(time * 4 + (calm ? 1 : 0));
-    for (const material of [this.colors.glow, this.colors.hot]) material.opacity = material.userData.opacity * this.fade.value;
+    for (const material of [this.colors.glow, this.colors.hot, this.colors.phoenixEye,
+      this.colors.phoenixFlame, this.colors.phoenixAmber, this.colors.phoenixBlueRing]) {
+      if (material) material.opacity = material.userData.opacity * this.fade.value;
+    }
 
     this.circle.rotation.y = clock * 1.4;
     this.circle.scale.setScalar(calm ? 1 : 0.3 + 0.7 * easeOut(clamp(time * 2.4)));
