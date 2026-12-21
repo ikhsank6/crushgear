@@ -17,6 +17,8 @@ export const spirits = {
   mantis: { kind: 'mantis', name: 'Belalang Zamrud', element: 'Daun', effect: 'Melempar dua gergaji bersilang dan menyabet lawan ke ujung arena.' },
   tyrex: { kind: 'wolf', name: 'Serigala Badai', element: 'Petir dan Angin', effect: 'Menerkam lawan dan menghempasnya ke sisi arena.' },
   onyx: { kind: 'blackdragon', name: 'Naga Hitam', element: 'Bayangan', effect: 'Keluar dari kabut hitam, menyedot lawan ke lubang hitam, lalu melontarkannya.' },
+  whitetiger: { kind: 'tiger', name: 'Harimau Putih', element: 'Es', effect: 'Menerkam dengan dua taring es dan melontarkan lawan lurus ke depan.' },
+  mammoth: { kind: 'mammoth', name: 'Mammoth Purba', element: 'Gempa', effect: 'Berdiri dengan dua kaki, menghentak lantai, lalu gempanya melempar lawan ke arah dinding.' },
 };
 
 function unit(x, z, fallbackX = 0, fallbackZ = 1) {
@@ -44,6 +46,10 @@ export function strikeVelocity(kind, caster, victim, guarded) {
   if (kind === 'wolf') {
     // Arahkan ke salah satu sisi panjang ring sesuai posisi lawan.
     [x, z] = unit(awayX * 0.35, Math.sign(victim.z || awayZ) || 1);
+  }
+  if (kind === 'mammoth') {
+    // Gempa: menjauhi pemanggil, tetapi terutama ke arah dinding.
+    [x, z] = unit(awayX * 0.5 + wallX, awayZ * 0.5 + wallZ);
   }
   if (kind === 'phoenix') {
     // Kombinasi arah terjangan dan arah dinding, dengan komponen maju lebih kuat.

@@ -1,12 +1,77 @@
 import assert from 'node:assert/strict';
 import './spirit-library.js';
 import { test } from 'node:test';
-import { Scene, Vector3 } from 'three';
+import { Box3, Scene, Vector3 } from 'three';
 import { spirits, SUMMON } from '../src/jurus.js';
 import { SPIRIT_FADE, Spirits } from '../src/spirits.js';
 import { gears } from '../src/config.js';
 
 const total = SUMMON.rise + SUMMON.strike;
+
+test('White Tiger pounces towards the victim and clears before another summon', () => {
+  const summon = new Spirits(new Scene());
+  const target = { x: 5, z: 3 };
+  summon.summon(spirits.whitetiger.kind, gears.whitetiger.color, { x: -5, z: -3 }, target);
+  const head = () => summon.tiger.head.getWorldPosition(new Vector3());
+  summon.pose(SUMMON.rise);
+  const start = head();
+  assert.ok(start.x < 0 && start.y > 3);
+  assert.equal(summon.impact.visible, false);
+  summon.pose(total);
+  assert.ok(Math.hypot(head().x - target.x, head().z - target.z) < 1.6);
+  assert.ok(head().y < start.y && summon.impact.visible);
+  summon.summon('wolf', gears.tyrex.color, target, { x: 0, z: 0 });
+  assert.equal(summon.tiger, null);
+  assert.ok(summon.pose(SUMMON.rise));
+  summon.clear();
+});
+
+test('Mammoth rears up, stomps in front of the victim and throws it into the air', () => {
+  const summon = new Spirits(new Scene());
+  const target = { x: 5, z: 3 };
+  summon.summon(spirits.mammoth.kind, gears.mammoth.color, { x: -5, z: -3 }, target);
+  const foot = () => summon.mammoth.legs.find(leg => leg.front).foot.getWorldPosition(new Vector3());
+  summon.pose(SUMMON.rise);
+  assert.ok(foot().y > 1.5, 'the front feet are in the air before the stomp');
+  assert.equal(summon.impact.visible, false);
+  assert.equal(summon.pull.lift, 0);
+  summon.pose(total);
+  assert.ok(foot().y < 0.6 && summon.impact.visible);
+  assert.ok(Math.hypot(foot().x - target.x, foot().z - target.z) < 2.6);
+  summon.pose(total + 0.2);
+  assert.ok(summon.pull.lift > 0.5, 'the quake bounces the victim');
+  summon.pose(total + 0.2, true);
+  assert.equal(summon.pull.lift, 0);
+  summon.pose(total + 0.5);
+  assert.equal(summon.pull.lift, 0);
+  summon.summon('wolf', gears.tyrex.color, target, { x: 0, z: 0 });
+  assert.equal(summon.mammoth, null);
+  summon.clear();
+});
+
+test('the stomping mammoth does not sink through the arena floor', () => {
+  const summon = new Spirits(new Scene());
+  summon.summon(spirits.mammoth.kind, gears.mammoth.color, { x: -5, z: -3 }, { x: 5, z: 3 });
+  for (let time = SUMMON.rise; time <= total + 0.2; time += 0.05) {
+    summon.pose(time);
+    summon.mammoth.root.updateMatrixWorld(true);
+    const low = new Box3().setFromObject(summon.mammoth.root, true).min.y;
+    assert.ok(low > -0.05, 'sinks to ' + low.toFixed(2) + ' at ' + time.toFixed(2) + ' s');
+  }
+  summon.clear();
+});
+
+test('the pouncing tiger keeps its claws above the arena floor', () => {
+  const summon = new Spirits(new Scene());
+  summon.summon(spirits.whitetiger.kind, gears.whitetiger.color, { x: -5, z: -3 }, { x: 5, z: 3 });
+  for (let time = SUMMON.rise; time <= total + 0.2; time += 0.025) {
+    summon.pose(time);
+    summon.tiger.root.updateMatrixWorld(true);
+    const low = new Box3().setFromObject(summon.tiger.root, true).min.y;
+    assert.ok(low > -0.05, `claws sink to ${low.toFixed(2)} at ${time.toFixed(2)} s`);
+  }
+  summon.clear();
+});
 
 test('Skyfang calls a knight who carries a sword and a shield', () => {
   assert.equal(spirits.lincah.kind, 'sword');

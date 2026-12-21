@@ -45,7 +45,7 @@ Duel memakai mode Komando. Pemain bergantian menyerang lebih dulu, jeda berlaku 
 
 ## Gear
 
-Garasi berisi delapan gear, yaitu Skyfang, [Black Skyfang](docs/black-skyfang.png), Vortex, Raijin, Phoenix, Tyrex, Mantis, dan Onyx. Di garasi dan arena, pedang dan tombak bergerak maju mundur, bor dan gergaji berputar, serta capit dan rahang membuka dan menutup. Dua rol depan Onyx berputar mengikuti gerakan tombak. Ukuran tabrakan tetap sama selama animasi. Kalau **kurangi gerak** aktif, senjata diam.
+Garasi berisi sepuluh gear, yaitu Skyfang, [Black Skyfang](docs/black-skyfang.png), Vortex, Raijin, Phoenix, Tyrex, Mantis, Onyx, [White Tiger](docs/whitetiger.png), dan [Mammoth](docs/mammoth.png). Di garasi dan arena, pedang dan tombak bergerak maju mundur, kedua bor White Tiger berputar berlawanan arah, gergaji berputar, serta capit, rahang, dan gading Mammoth membuka dan menutup. Dua rol depan Onyx berputar mengikuti gerakan tombak. Ukuran tabrakan tetap sama selama animasi. Kalau **kurangi gerak** aktif, senjata diam.
 
 Untuk senjata baru, beri nama objek Blender dengan awalan `thrust_` (maju mundur), `drill_` (berputar di poros depan), atau `snap_` (membuka menutup di engselnya).
 
@@ -58,4 +58,4 @@ Jalankan `npm run build`, lalu `npx vite preview --host 0.0.0.0 --port 4180`, da
 - `npm run dev` menjalankan server pengembangan.
 - `npm test` memeriksa aturan ronde, fisika duel, antarmuka, dan kesesuaian model GLB dengan collider.
 - `npm run build` membuat situs statis di `dist/`. Sajikan direktori itu melalui HTTPS untuk mode offline di luar localhost.
-- Berkas `.blend` ada di `blender/` dan GLB ada di `public/models/`. Untuk mengekspor ulang aset dari skrip Blender, jalankan `blender -b --python-exit-code 1 --python blender/build_assets.py` dari akar repo.
+- Berkas `.blend` ada di `blender/` dan GLB ada di `public/models/`. Untuk mengekspor ulang aset dari skrip Blender, jalankan `blender -b --python-exit-code 1 --python blender/build_assets.py` dari akar repo. Mammoth dan roh jurusnya punya skrip sendiri, `build_mammoth.py` dan `build_mammoth_spirit.py`; White Tiger memakai `build_tiger.py`.

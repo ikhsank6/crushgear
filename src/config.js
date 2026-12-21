@@ -76,6 +76,16 @@ export const gears = {
     stats: [4, 2, 5], mass: 1.37, speed: 6.8, steering: 2.52, acceleration: 6.7, boost: 6,
     halfWidth: 1.14, rear: 1.35, front: 2.08,
   },
+  whitetiger: {
+    name: 'White Tiger', type: 'Bor kembar', jurus: 'Taring Kembar', color: '#c3ecff',
+    stats: [4, 3, 5], mass: 1.28, speed: 6.92, steering: 2.75, acceleration: 7.05, boost: 5.92,
+    halfWidth: 1.15, rear: 1.45, front: 2.40,
+  },
+  mammoth: {
+    name: 'Mammoth', type: 'Penggempur gading', jurus: 'Gading Gempa', color: '#ff8a2a',
+    stats: [3, 2, 5], mass: 1.42, speed: 6.45, steering: 2.55, acceleration: 6.55, boost: 5.95,
+    halfWidth: 1.40, rear: 1.41, front: 2.35,
+  },
 };
 
 export const gearIds = Object.keys(gears);

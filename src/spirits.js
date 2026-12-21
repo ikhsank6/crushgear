@@ -7,8 +7,10 @@ import { jagged, zigzag } from './bolt.js';
 import { makeBull, poseBull } from './bull.js';
 import { makeFx } from './spirit-fx.js';
 import { model } from './spirit-models.js';
+import { makeMammoth, makeQuake, poseMammoth } from './mammoth.js';
 import { makeMantis, makeSawSlash, poseMantis } from './mantis.js';
 import { makeStorm, poseStorm } from './storm.js';
+import { makeIceFangs, makeTiger, poseTiger } from './tiger.js';
 import { makeWolf, makeWolfStorm, poseWolf } from './wolf.js';
 
 export const SPIRIT_FADE = 0.6;
@@ -298,8 +300,11 @@ function makePhoenix(colors) {
   return { root, wings, tails, flames };
 }
 
-// Serangan di posisi lawan: tebasan bulan sabit, pecahan batu, ledakan api, badai, atau pilar petir.
+// Serangan di posisi lawan: tebasan bulan sabit, pecahan batu, ledakan api, gempa, badai, atau pilar
+// petir.
 function makeImpact(kind, colors, fade) {
+  if (kind === 'tiger') return makeIceFangs(colors, kit);
+  if (kind === 'mammoth') return makeQuake(colors, kit);
   if (kind === 'wolf') return makeWolfStorm(colors, kit);
   if (kind === 'mantis') return makeSawSlash(colors, { ...kit, fade });
   if (kind === 'blackdragon') return makeVoidImpact(colors, kit);
@@ -399,6 +404,12 @@ export class Spirits {
     } else if (kind === 'phoenix') {
       this.bird = makePhoenix(colors);
       this.group.add(this.bird.root);
+    } else if (kind === 'tiger') {
+      this.tiger = makeTiger(colors);
+      this.group.add(this.tiger.root);
+    } else if (kind === 'mammoth') {
+      this.mammoth = makeMammoth(colors);
+      this.group.add(this.mammoth.root);
     } else if (kind === 'wolf') {
       this.wolf = makeWolf(colors, kit);
       this.group.add(this.wolf.root);
@@ -456,6 +467,8 @@ export class Spirits {
 
     if (this.dragon) this.poseDragon(clock, calm, rise, attack, after);
     else if (this.bird) this.posePhoenix(clock, rise, attack, after);
+    else if (this.tiger) poseTiger(this, clock, rise, attack, after);
+    else if (this.mammoth) poseMammoth(this, time, calm, rise, attack, after);
     else if (this.wolf) poseWolf(this, clock, rise, attack, after);
     else if (this.mantis) poseMantis(this, time, calm, rise, attack, after);
     else if (this.blackDragon) poseBlackDragon(this, time, calm, rise, after);
@@ -577,6 +590,7 @@ export class Spirits {
     for (const material of materials) material.dispose();
     this.fx = this.group = this.dragon = this.knight = this.bull = this.bird = this.wolf = this.mantis = this.storm = null;
     this.blackDragon = null;
+    this.tiger = this.mammoth = null;
     this.pull.lift = this.pull.turn = 0;
   }
 }

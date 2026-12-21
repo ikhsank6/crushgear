@@ -13,6 +13,8 @@ import { castWidth, joltPose, RUSH, rushPose } from './rush.js';
 import { OPENING, OpeningShow } from './opening.js';
 import { LaunchThrow } from './launch-throw.js';
 import { useSpiritModels } from './spirit-models.js';
+import { useMammothModel } from './mammoth.js';
+import { useTigerModel } from './tiger.js';
 import { Spirits } from './spirits.js';
 
 const playerColor = 0x37b6ff;
@@ -28,6 +30,8 @@ const garageAngles = {
   tyrex: { yaw: -0.28, elevation: 0.39 },
   mantis: { yaw: 0.62, elevation: 0.6 },
   onyx: { yaw: -0.83, elevation: 0.44 },
+  whitetiger: { yaw: 0.78, elevation: 0.44 },
+  mammoth: { yaw: 0.66, elevation: 0.52 },
 };
 
 // Kamera duel: pandangan vertikalnya 36 derajat dan miring 50 derajat. Saat gear berdekatan kamera
@@ -407,7 +411,7 @@ export class Graphics {
       scene.animations = animations;
       this.models[id] = scene;
     };
-    const ids = [...gearIds, 'arena', 'spirits'];
+    const ids = [...gearIds, 'arena', 'spirits', 'tiger', 'mammoth-spirit'];
     const first = (Array.isArray(openingIds) ? openingIds : [openingIds]).filter(id => id && ids.includes(id));
     if (first.length) {
       // Muat dua gear intro lebih dulu supaya adegan benturan langsung jalan tanpa menunggu seluruh aset.
@@ -416,6 +420,8 @@ export class Graphics {
     }
     await Promise.all(ids.filter(id => !this.models[id]).map(loadModel));
     useSpiritModels(this.models.spirits);
+    useTigerModel(this.models.tiger);
+    useMammothModel(this.models['mammoth-spirit']);
     const arena = this.models.arena;
     arena.traverse(child => {
       // Tiang lampu melintang di atas ring menutupi gear.
@@ -796,7 +802,7 @@ export class Graphics {
           this.emitDriveSpark(sx, 0.14, sz, vx, vy, vz, 0.2 + Math.random() * 0.14);
         }
       }
-      // Lubang hitam lawan mengangkat dan memutar gear ini sebelum melontarkannya.
+      // Lubang hitam atau gempa lawan mengangkat (dan memutar) gear ini.
       const { pull } = this.summons[1 - index];
       mesh.position.y += pull.lift * 2.2;
       mesh.rotation.y += pull.turn;

@@ -6,6 +6,8 @@ import tyrex from './assets/pilots/tyrex.webp';
 import mantis from './assets/pilots/mantis.webp';
 import onyx from './assets/pilots/onyx.webp';
 import rei from './assets/pilots/rei.webp';
+import whitetiger from './assets/pilots/whitetiger.webp';
+import mammoth from './assets/pilots/mammoth.webp';
 
 // Profil pilot anime pemilik setiap gear: potret transparan, dialog cut-in, dan setelan suara teriakan.
 export const pilots = {
@@ -64,5 +66,19 @@ export const pilots = {
     callout: 'Lubang Hitam!',
     portrait: onyx,
     voice: { pitch: 0.78, rate: 1.02, female: false },
+  },
+  whitetiger: {
+    name: 'Ren',
+    line: 'Terjang, White Tiger! Taring Kembar!',
+    callout: 'Taring Kembar!',
+    portrait: whitetiger,
+    voice: { pitch: 1.09, rate: 1.19, female: false },
+  },
+  mammoth: {
+    name: 'Bima',
+    line: 'Guncang arena, Mammoth! Gading Gempa!',
+    callout: 'Gading Gempa!',
+    portrait: mammoth,
+    voice: { pitch: 0.84, rate: 1.08, female: false },
   },
 };

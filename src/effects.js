@@ -36,6 +36,16 @@ function polygon(points, mirror = 1) {
 
 // Lambang di atas gear: pedang bersayap (Skyfang), mata bor (Vortex), sabit dan petir (Raijin).
 function emblemShapes(id) {
+  if (id === 'mammoth') {
+    // Dua gading melengkung ke atas mengapit dahi.
+    const tusk = [[0.5, 0.5], [1.5, -0.55], [2.55, -0.25], [3.05, 0.85], [2.9, 2.3], [2.4, 1.05], [1.85, 0.6], [1.15, 1.15]];
+    return [polygon(tusk), polygon(tusk, -1),
+      polygon([[0, 2.4], [0.72, 1.45], [0.34, -0.55], [0, -1.6], [-0.34, -0.55], [-0.72, 1.45]])];
+  }
+  if (id === 'whitetiger') {
+    const fang = [[.23, 1.53], [2.35, 2.62], [1.69, .05], [.61, -1.66], [.84, .54]];
+    return [polygon(fang), polygon(fang, -1)];
+  }
   if (id === 'onyx') {
     const facet = [[0, 2.9], [2.25, 1.38], [0, 0.6], [-2.25, 1.38]];
     return [polygon(facet), polygon([[0.2, 0.35], [2.4, 1.11], [1.54, -1.1], [0.2, -1.73]]),

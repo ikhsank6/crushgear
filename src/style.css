@@ -247,7 +247,7 @@ kbd {
 }
 .gear-card:hover { border-color: #fff; }
 /* Tujuh posisi di roda. Kartu di seberang pilihan muncul lagi setelah roda berputar. */
-.gear-card[data-at="-4"] { visibility: hidden; transition: none; }
+.gear-card[data-at="-5"], .gear-card[data-at="-4"], .gear-card[data-at="4"], .gear-card[data-at="5"] { visibility: hidden; transition: none; }
 .gear-card[data-at="-1"], .gear-card[data-at="1"] { --s: calc(var(--s0) * .72); --x: 50px; }
 .gear-card[data-at="-2"], .gear-card[data-at="2"] { --s: calc(var(--s0) * .6); --x: 22px; }
 .gear-card[data-at="-3"], .gear-card[data-at="3"] { --s: calc(var(--s0) * .5); --x: 2px; transition: none; }

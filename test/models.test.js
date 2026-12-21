@@ -97,6 +97,8 @@ const weapons = {
   tyrex: ['snap_left', 'snap_right'],
   mantis: ['snap_left', 'snap_right'],
   onyx: ['thrust_ram'],
+  whitetiger: ['drill_left', 'drill_right'],
+  mammoth: ['snap_left', 'snap_right'],
 };
 
 for (const id of gearIds) {

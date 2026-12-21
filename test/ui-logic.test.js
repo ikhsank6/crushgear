@@ -120,10 +120,12 @@ test('announcements follow the round: count, go, ring out, draw', () => {
 test('stepping through the gears wraps both ways', () => {
   assert.equal(stepGear(gearIds, 'nadi', 1), 'phoenix');
   assert.equal(stepGear(gearIds, 'phoenix', 1), 'tyrex');
-  assert.equal(stepGear(gearIds, 'lincah', -1), 'onyx');
+  assert.equal(stepGear(gearIds, 'lincah', -1), 'mammoth');
   assert.equal(stepGear(gearIds, 'tyrex', 1), 'mantis');
   assert.equal(stepGear(gearIds, 'mantis', 1), 'onyx');
-  assert.equal(stepGear(gearIds, 'onyx', 1), 'lincah');
+  assert.equal(stepGear(gearIds, 'onyx', 1), 'whitetiger');
+  assert.equal(stepGear(gearIds, 'whitetiger', 1), 'mammoth');
+  assert.equal(stepGear(gearIds, 'mammoth', 1), 'lincah');
 });
 
 test('the battle camera follows the gears and pulls back to show the whole ring', () => {

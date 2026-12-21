@@ -328,7 +328,21 @@ def drum(label, center, side, style, plastic, trim, dark):
     def turned(name, profile, surface, segments=28):
         parts.append(lathe(name, center, axis, profile, surface, segments))
 
-    if style == 'lance':
+    if style == 'tiger':
+        turned("Bearing", [(-.18,.18), (-.16,.244), (-.125,.255)], dark, 16)
+        turned("Cast silver bell", [(-.15,.25), (-.14,.28), (-.105,.28), (-.09,.265),
+                                    (.09,.211), (.115,.189)], plastic, 16)
+        turned("Hub", [(.102,.19), (.124,.18), (.132,.15)], dark, 16)
+        turned("Axle", [(.124,.092), (.22,.08), (.254,.04)], trim, 10)
+        for i in range(8):
+            a = i * pi / 4
+            def point(offset, r):
+                return (x + side * offset, y + cos(a) * r, z + sin(a) * r)
+            parts.append(rail("Rib", point(-.107,.266), point(.106,.2), .026, .026, plastic, 0))
+            if i % 2 == 0:
+                parts.append(lathe("Gold claw", point(.093,.123), axis,
+                                   [(0,.079), (.055,.082), (.096,.065), (.266,.021), (.274,.012)], trim, 8))
+    elif style == 'lance':
         # A rounded four-lobe casting, with a tapered flat-sided tooth on the axle.
         turned("Backing collar", [(-0.19, 0.19), (-0.181, 0.225), (-0.145, 0.249)], trim)
         turned("Rolled lip", [(-0.181, 0.228), (-0.172, 0.264), (-0.152, 0.271),
@@ -481,7 +495,7 @@ def chassis(style, axle_x, axle_y, surfaces, frame, steel):
             center = (side * axle_x, y, 0.28)
             if shared_drum is None:
                 wheel = drum(label + "_" + end, center, side, style, *surfaces)
-                if style in ('lance', 'talons'):
+                if style in ('lance', 'talons', 'tiger'):
                     shared_drum = wheel
             else:
                 wheel = shared_drum.copy()
@@ -1862,8 +1876,162 @@ def onyx():
     finish_painted_model()
 
 
+def whitetiger():
+    bpy.context.scene["edge_segments"] = 1
+    enamel = material("Pearl white", "#f6f5f2", .13, .29, .32)
+    silver = material("Satin alloy", "#c1c3c9", .62, .32)
+    gold = material("Tiger gold", "#f0b13b", .56, .32, .21)
+    black = material("Motor black", "#17161c", .23, .41)
+    ink = material("Tiger stripes", "#27242b", .14, .32)
+    steel = material("Tungsten", "#625e64", .66, .36)
+    edge = material("Blade ridge", "#958f93", .72, .31)
+    red = material("Ruby", "#ad142a", .3, .17, .5)
+    eye = glow("Ember", "#ff4813", .5)
+    chassis('tiger', .785, (-.54, .53), (silver, gold, steel), black, steel)
+    box("Black drive pack", (0, .065, .555), (.91, 1.86, .31), black, .068)
+
+    # A low, pointed gearbox with a separate counter-rotating spindle on each side.
+    loft("Prow", [(-1.56, .027, .15, .26, .31, .012), (-1.37, .22, .09, .38, .44, .065),
+                  (-1.15, .515, .095, .387, .527, .16), (-.77, .48, .17, .4, .55, .28)], black)
+    loft("Steel bridge", [(-1.54, .024, .26, .29, .332, .012), (-1.32, .292, .33, .411, .495, .067),
+                          (-1.1, .546, .35, .47, .553, .16), (-.85, .45, .41, .49, .58, .205)], steel, .012)
+    for s, label in [(-1, 'left'), (1, 'right')]:
+        axis = (0, -1, 0)
+        origin = (s*.411, -1.158, .276)
+        lathe("Bore", origin, axis, [(-.33, .17), (-.222, .253), (.023, .252), (.094, .239)], black, 12)
+        lathe("Bore ring", origin, axis, [(.018, .253), (.081, .251), (.101, .224)], steel, 12)
+        parts = [lathe("Drill core", origin, axis,
+                       [(.036, .198), (.168, .169), (.55, .111), (.96, .052), (1.245, .009)], black, 12)]
+        # Segmented cutting edges and deep lengthwise channels.
+        for i in range(6):
+            a = i * pi / 3
+            for start, end, r0, r1 in [(.087, .395, .235, .171), (.415, .697, .167, .109),
+                                       (.715, .959, .106, .064), (.974, 1.246, .062, .014)]:
+                verts = []
+                for distance, r in [(start, r0), (end, r1)]:
+                    for k, factor in [(-.48, .73), (-.445, .95), (0, 1.04), (.445, .95), (.48, .73)]:
+                        verts.append((origin[0]+cos(a+k)*r*factor, origin[1]-distance,
+                                      origin[2]+sin(a+k)*r*factor))
+                faces = [tuple(range(5)), tuple(range(5, 10))]
+                faces.extend((j, (j+1)%5, (j+1)%5+5, j+5) for j in range(5))
+                parts.append(mesh_object("Cutting edge", verts, faces, edge if i % 3 == 0 else steel))
+        join_as("drill_" + label, parts)
+        blade("Eyebrow over drill", [(s*.041, -1.35, .442), (s*.37, -1.17, .554), (s*.66, -1.285, .361)],
+              [.042, .168, .051], .062, steel, (0, 1, 0))
+        for i in range(3):
+            y = -.91 - i*.082
+            rail("Chevron", (0, y-.056, .584-.018*i), (s*.166, y, .568-.017*i), .029, .022, edge, .003)
+
+    # Helmet and raised white muzzle. The prints follow the slope of the crown.
+    skull = [(-1.075, .167, .777, .881, .928, .122), (-.87, .274, .744, .927, 1.006, .211),
+             (-.53, .344, .706, 1.004, 1.135, .283), (-.22, .36, .685, 1.018, 1.195, .274),
+             (.18, .325, .734, .983, 1.104, .221), (.49, .247, .78, .935, .99, .196)]
+    loft("Tiger helmet", skull, enamel, .037)
+    loft("Muzzle", [(-1.128, .134, .793, .865, .909, .092), (-1.027, .21, .757, .895, .948, .145),
+                    (-.845, .246, .765, .908, .992, .16)], enamel, .03)
+    loft("Nose", [(-1.154, .071, .815, .858, .874, .048), (-1.119, .09, .809, .866, .89, .066),
+                  (-1.094, .073, .82, .876, .901, .066)], ink, .01)
+    loft("Chin", [(-1.088, .099, .686, .73, .766, .071), (-.855, .151, .669, .762, .782, .12)], silver, .017)
+    for s in (-1, 1):
+        def print_crown(name, points, paint, lift=.009):
+            marking(name, [(s*x, y, top_z(skull, y)+lift) for x, y in points], paint)
+        print_crown("Brow", [(0, -.889), (.19, -.801), (.268, -.53), (.204, -.53),
+                             (.17, -.603), (.066, -.754), (0, -.776)], ink)
+        print_crown("Brow tip", [(.268, -.53), (.254, -.326), (.204, -.53)], ink)
+        print_crown("Crown stripe", [(.026, -.715), (.14, -.584), (.152, -.53), (.032, -.53)], ink)
+        print_crown("Crown fork", [(.032, -.53), (.152, -.53), (.205, -.312), (.09, -.44), (.04, -.328)], ink)
+        print_crown("Temple stripe", [(.238, -.186), (.172, .131), (.14, .059), (.166, -.141)], ink)
+        print_crown("Crest", [(0, .157), (.14, .133), (.12, -.017), (0, .056)], ink)
+        # Faceted dark sockets under the brow.
+        socket = [(s*.099, -.947, 1.001), (s*.322, -.693, 1.072),
+                  (s*.306, -.838, .974), (s*.196, -.965, .949)]
+        facing = (s, -1, 1)
+        marking("Eye socket", socket, black, facing)
+        center = sum((Vector(p) for p in socket), Vector()) / 4
+        for size, lift, paint in [(.74, .009, red), (.36, .017, eye)]:
+            marking("Fiery eye", [tuple(center.lerp(Vector(p), size)+Vector(facing)*lift)
+                                  for p in socket], paint, facing)
+        blade("White brow ridge", [(s*.081, -.928, .989), (s*.265, -.724, 1.066),
+                                   (s*.373, -.348, 1.19)], [.023, .092, .018], .068, enamel)
+        # Small forward barrels beside the muzzle.
+        gun = (s*.32, -.798, .842)
+        lathe("Fang socket", gun, (0, -1, 0), [(0, .123), (.143, .107), (.182, .085)], silver, 12)
+        lathe("Fang", gun, (0, -1, 0), [(.164, .072), (.227, .079), (.24, .058), (.405, .034)], steel, 10)
+        for offset in (.258, .318, .365):
+            lathe("Fang rib", gun, (0, -1, 0), [(offset, .059), (offset+.019, .055)], ink, 10)
+
+        # Gold paw beneath each wraparound shoulder.
+        paw = box("Gold paw", (s*.561, -.945, .697), (.275, .377, .242), gold, .041)
+        paw.rotation_euler.x = .24
+        for i in range(-2, 3):
+            x = s*.561 + i*.049
+            rail("Paw groove", (x, -1.152, .573), (x, -1.113, .741), .018, .014, steel, .003)
+            rail("Paw ridge", (x, -1.106, .771), (x, -.93, .814), .03, .025, gold, .005)
+        shoulder = [(-.978, .124, .682, .816, .856, .093), (-.72, .136, .635, .897, .99, .112),
+                    (-.335, .126, .657, .963, 1.073, .106), (.114, .094, .719, .968, 1.055, .077)]
+        shell = loft("Pouncing shoulder", shoulder, enamel, .026)
+        shell.location.x = s*.55
+        flank = [(-.952, .576), (-.91, .807), (-.684, .966), (-.3, 1.055), (.123, 1.046),
+                 (.019, .801), (-.288, .711), (-.677, .646), (-.841, .551)]
+        def guard_x(y, z):
+            return .764 - .114 * (z - .68) - .066 * (y + .69)
+
+        stripe = side_panel(s, "Shoulder guard", flank, guard_x, .101, enamel, .019)
+        for y, z, slope in [(-.691, .946, .075), (-.433, 1.009, .027)]:
+            top = [(s*x, v, top_z(shoulder, v) + .008) for x, v in
+                   [(.45, y-.057), (.649, y-.141), (.643, y-.024), (.497, y+.053)]]
+            seam = [(y-.125, z-slope), (y-.009, z)]
+            marking("Shoulder slash", top, ink)
+            ridge = [(s*guard_x(v, h), v, h+.023) for v, h in seam]
+            marking("Wraparound stripe", top[1:3] + ridge[::-1], ink, (s, 0, 1))
+            marking("Stripe edge", ridge + [(s*(guard_x(v, h)+.002), v, h)
+                    for v, h in reversed(seam)], ink, (s, 0, 0))
+            stripe([(y-.138, .705), *seam,
+                    (y+.016, .858), (y+.025, .755), (y-.059, .81)], ink)
+        stripe([(-.194, .792), (-.118, .994), (.046, 1.013), (-.064, .95), (-.071, .869)], ink)
+
+        # The narrow twin fins frame a recessed red-and-gold drive cap.
+        box("Spine socket", (s*.381, .478, .765), (.208, 1.053, .247), ink, .04)
+        flank = [(-.281, .795), (-.071, 1.028), (.354, 1.159), (.742, 1.194),
+                 (1.226, 1.244), (1.098, 1.061), (.91, .926), (.732, .738), (.223, .696)]
+        stripe = side_panel(s, "Rear fairing", flank, lambda y, z: .551+.122*(z-.861)-.102*y,
+                            .115, enamel, .019)
+        stripe([(-.081, .873), (.143, 1.064), (.283, 1.09), (.244, .98), (.317, .804),
+                (.145, .849), (.108, .966)], ink)
+        stripe([(.346, 1.097), (.553, 1.119), (.666, .987), (1.133, 1.154), (.977, 1.004),
+                (.619, .854), (.508, .871), (.578, .958), (.523, 1.072)], ink)
+        fin("Dorsal fin", [(.121, .85), (.297, 1.163), (.57, 1.234), (1.431, 1.423),
+                          (1.13, 1.137), (.98, .862)], s*.335, .057, enamel, s*.077)
+        fin("Inset", [(.509, 1.166), (1.309, 1.364), (1.154, 1.222), (.712, 1.114)],
+            s*.371, .008, ink, s*.077, 0, base=.85)
+        lathe("Rear jet", (s*.472, .765, .898), (0, 1, 0), [(0, .16), (.281, .153), (.542, .063)], gold, 10)
+        for dz in (-.084, .084):
+            blade("Jet vane", [(s*.492, .886, .904+dz), (s*.519, 1.106, .904+dz),
+                              (s*.51, 1.391, .904+dz)], [.239, .201, .034], .061, gold)
+        for i in range(4):
+            box("Engine louvre", (s*.5, .115+i*.09, .63), (.055, .046, .129), steel, .005)
+    box("Rear deck", (0, .728, .902), (.75, .828, .178), enamel, .047)
+    box("Rear diffuser", (0, 1.009, .487), (.824, .098, .283), steel, .023)
+    for i in range(-3, 4):
+        box("Cooling slot", (i*.105, 1.061, .486), (.063, .016, .187), black, .006)
+    for s in (-1, 1):
+        box("Tail reflector", (s*.273, 1.082, .77), (.181, .035, .061), red, .012)
+        cylinder("Diffuser screw", (s*.38, 1.061, .488), .021, .014, silver, False, 8, 0).rotation_euler.x = pi/2
+    for y in (.859, .944, 1.029):
+        box("Exhaust slot", (0, y, .993), (.471, .04, .013), ink, .005)
+    for r, z, paint in [(.268, 1.012, ink), (.242, 1.039, gold), (.185, 1.059, steel), (.153, 1.079, red)]:
+        cylinder("Drive medallion", (0, .514, z), r, .052, paint, False, 16, .009)
+    for i in range(12):
+        a = i*pi/6
+        box("Cap tooth", (.214*cos(a), .514+.214*sin(a), 1.075), (.059, .056, .04), gold, .006).rotation_euler.z = a
+    fin("Tail keel", [(.764, .901), (.972, 1.079), (1.453, 1.184), (1.221, .898)],
+        0, .044, enamel)
+    finish_painted_model()
+
+
 GEARS = {"lincah": skyfang, "black-skyfang": lambda: skyfang(black=True), "genta": vortex,
-         "nadi": raijin, "phoenix": phoenix, "tyrex": tyrex, "mantis": mantis, "onyx": onyx}
+         "nadi": raijin, "phoenix": phoenix, "tyrex": tyrex, "mantis": mantis, "onyx": onyx,
+         "whitetiger": whitetiger}
 
 
 def vehicle(name):
