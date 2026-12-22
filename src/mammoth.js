@@ -2,6 +2,7 @@
 // sampai gempanya melempar lawan. Modelnya dibuat di blender/build_mammoth_spirit.py.
 import * as THREE from 'three';
 import { SUMMON } from './jurus.js';
+import { cloneSpirit, shareGeometry } from './spirit-models.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const { lerp, smoothstep } = THREE.MathUtils;
@@ -9,28 +10,11 @@ const { lerp, smoothstep } = THREE.MathUtils;
 let template;
 
 export function useMammothModel(scene) {
-  template = scene.getObjectByName('mammoth');
-  template.traverse(node => {
-    if (node.isMesh) node.geometry.userData.shared = true;
-  });
+  template = shareGeometry(scene.getObjectByName('mammoth'));
 }
 
 export function makeMammoth(colors) {
-  const root = template.clone();
-  // Tiap pemanggilan punya pose dan transparansi sendiri, termasuk saat kedua pemain memakai Mammoth.
-  const materials = new Map();
-  root.traverse(node => {
-    if (!node.isMesh) return;
-    const source = node.material;
-    if (!materials.has(source)) {
-      const surface = source.clone();
-      surface.transparent = true;
-      surface.toneMapped = false;
-      materials.set(source, surface);
-      colors.skin['mammoth_' + source.name] = surface;
-    }
-    node.material = materials.get(source);
-  });
+  const root = cloneSpirit(template, colors, 'mammoth_');
 
   const part = name => root.getObjectByName(name);
   const legs = ['front', 'back'].flatMap(end => [['left', -1], ['right', 1]].map(([label, side]) => ({

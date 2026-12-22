@@ -19,6 +19,7 @@ export const spirits = {
   onyx: { kind: 'blackdragon', name: 'Naga Hitam', element: 'Bayangan', effect: 'Keluar dari kabut hitam, menyedot lawan ke lubang hitam, lalu melontarkannya.' },
   whitetiger: { kind: 'tiger', name: 'Harimau Putih', element: 'Es', effect: 'Menerkam dengan dua taring es dan melontarkan lawan lurus ke depan.' },
   mammoth: { kind: 'mammoth', name: 'Mammoth Purba', element: 'Gempa', effect: 'Berdiri dengan dua kaki, menghentak lantai, lalu gempanya melempar lawan ke arah dinding.' },
+  scorpion: { kind: 'scorpion', name: 'Ratu Kalajengking', element: 'Racun', effect: 'Menjepit lawan, lalu ekornya menyengat dan melecutkannya ke pojok arena.' },
 };
 
 function unit(x, z, fallbackX = 0, fallbackZ = 1) {
@@ -46,6 +47,10 @@ export function strikeVelocity(kind, caster, victim, guarded) {
   if (kind === 'wolf') {
     // Arahkan ke salah satu sisi panjang ring sesuai posisi lawan.
     [x, z] = unit(awayX * 0.35, Math.sign(victim.z || awayZ) || 1);
+  }
+  if (kind === 'scorpion') {
+    // Lecutan ekor selalu menyerong ke pojok arena yang paling dekat dengan lawan.
+    [x, z] = unit(Math.sign(victim.x || awayX) || 1, Math.sign(victim.z || awayZ) || 1);
   }
   if (kind === 'mammoth') {
     // Gempa: menjauhi pemanggil, tetapi terutama ke arah dinding.

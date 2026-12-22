@@ -35,3 +35,30 @@ export function model(parent, name, materials) {
   parent.add(holder);
   return holder;
 }
+
+// Roh berkas tersendiri (harimau, mammoth, kalajengking): geometrinya dipakai ulang antar pemanggilan.
+export function shareGeometry(root) {
+  root.traverse(node => {
+    if (node.isMesh) node.geometry.userData.shared = true;
+  });
+  return root;
+}
+
+// Tiap pemanggilan punya pose dan transparansi sendiri, termasuk saat kedua pemain memakai gear sama.
+export function cloneSpirit(template, colors, prefix) {
+  const root = template.clone();
+  const materials = new Map();
+  root.traverse(node => {
+    if (!node.isMesh) return;
+    const source = node.material;
+    if (!materials.has(source)) {
+      const surface = source.clone();
+      surface.transparent = true;
+      surface.toneMapped = false;
+      materials.set(source, surface);
+      colors.skin[prefix + source.name] = surface;
+    }
+    node.material = materials.get(source);
+  });
+  return root;
+}

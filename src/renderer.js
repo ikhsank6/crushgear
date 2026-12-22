@@ -14,6 +14,7 @@ import { OPENING, OpeningShow } from './opening.js';
 import { LaunchThrow } from './launch-throw.js';
 import { useSpiritModels } from './spirit-models.js';
 import { useMammothModel } from './mammoth.js';
+import { useScorpionModel } from './scorpion.js';
 import { useTigerModel } from './tiger.js';
 import { Spirits } from './spirits.js';
 
@@ -32,6 +33,7 @@ const garageAngles = {
   onyx: { yaw: -0.83, elevation: 0.44 },
   whitetiger: { yaw: 0.78, elevation: 0.44 },
   mammoth: { yaw: 0.66, elevation: 0.52 },
+  scorpion: { yaw: 0.72, elevation: 0.7 },
 };
 
 // Kamera duel: pandangan vertikalnya 36 derajat dan miring 50 derajat. Saat gear berdekatan kamera
@@ -411,7 +413,7 @@ export class Graphics {
       scene.animations = animations;
       this.models[id] = scene;
     };
-    const ids = [...gearIds, 'arena', 'spirits', 'tiger', 'mammoth-spirit'];
+    const ids = [...gearIds, 'arena', 'spirits', 'tiger', 'mammoth-spirit', 'scorpion-spirit'];
     const first = (Array.isArray(openingIds) ? openingIds : [openingIds]).filter(id => id && ids.includes(id));
     if (first.length) {
       // Muat dua gear intro lebih dulu supaya adegan benturan langsung jalan tanpa menunggu seluruh aset.
@@ -422,6 +424,7 @@ export class Graphics {
     useSpiritModels(this.models.spirits);
     useTigerModel(this.models.tiger);
     useMammothModel(this.models['mammoth-spirit']);
+    useScorpionModel(this.models['scorpion-spirit']);
     const arena = this.models.arena;
     arena.traverse(child => {
       // Tiang lampu melintang di atas ring menutupi gear.

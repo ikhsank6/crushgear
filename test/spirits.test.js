@@ -61,6 +61,33 @@ test('the stomping mammoth does not sink through the arena floor', () => {
   summon.clear();
 });
 
+test('Scorpion whips its tail over and stings the victim without touching the floor', () => {
+  const summon = new Spirits(new Scene());
+  const target = { x: 5, z: 3 };
+  summon.summon(spirits.scorpion.kind, gears.scorpion.color, { x: -5, z: -3 }, target);
+  const { root, sting } = summon.scorpion;
+  const tip = () => sting.localToWorld(new Vector3(0, 0.19, -1.36));
+  summon.pose(SUMMON.rise);
+  assert.ok(tip().y > 2.5, 'the tail is raised first');
+  assert.equal(summon.impact.visible, false);
+  for (let time = SUMMON.rise; time <= total + 0.2; time += 0.05) {
+    summon.pose(time);
+    root.updateMatrixWorld(true);
+    const low = new Box3().setFromObject(root, true).min.y;
+    assert.ok(low > -0.05, 'sinks to ' + low.toFixed(2) + ' at ' + time.toFixed(2) + ' s');
+  }
+  summon.pose(total);
+  assert.ok(summon.impact.visible);
+  assert.ok(Math.hypot(tip().x - target.x, tip().z - target.z) < 1.2 && tip().y < 1.6, 'sting lands at ' + tip().toArray());
+  summon.pose(total + 0.2);
+  assert.ok(summon.pull.lift > 0.4 && summon.pull.turn > 1);
+  summon.pose(total + 0.2, true);
+  assert.deepEqual(summon.pull, { lift: 0, turn: 0 });
+  summon.summon('wolf', gears.tyrex.color, target, { x: 0, z: 0 });
+  assert.equal(summon.scorpion, null);
+  summon.clear();
+});
+
 test('the pouncing tiger keeps its claws above the arena floor', () => {
   const summon = new Spirits(new Scene());
   summon.summon(spirits.whitetiger.kind, gears.whitetiger.color, { x: -5, z: -3 }, { x: 5, z: 3 });

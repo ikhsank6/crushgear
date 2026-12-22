@@ -19,10 +19,10 @@ SIDES = [(-1, "left"), (1, "right")]
 HIND = (0, 2.5, -1.7)
 
 
-def hinge(bone, pos, radius):
+def hinge(bone, pos, radius, paints=('gunmetal', 'silver', 'copper', 'gold')):
     """Cakram engsel pada sumbu X."""
     x, y, z = pos
-    for half, r, paint in [(.9, 1, 'gunmetal'), (.96, .8, 'silver'), (1.0, .56, 'copper'), (1.05, .28, 'gold')]:
+    for half, r, paint in zip((.9, .96, 1.0, 1.05), (1, .8, .56, .28), paints):
         rod(bone, paint, (x - radius * half, y, z), (x + radius * half, y, z), radius * r, sides=12)
 
 

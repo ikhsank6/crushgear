@@ -86,6 +86,11 @@ export const gears = {
     stats: [3, 2, 5], mass: 1.42, speed: 6.45, steering: 2.55, acceleration: 6.55, boost: 5.95,
     halfWidth: 1.40, rear: 1.41, front: 2.35,
   },
+  scorpion: {
+    name: 'Scorpion', type: 'Penjepit berbisa', jurus: 'Sengat Racun', color: '#b8e62e',
+    stats: [4, 3, 4], mass: 1.22, speed: 6.95, steering: 2.85, acceleration: 7, boost: 5.75,
+    halfWidth: 1.42, rear: 1.51, front: 2.31,
+  },
 };
 
 export const gearIds = Object.keys(gears);

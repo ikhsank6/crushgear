@@ -254,14 +254,18 @@ test('each spirit strikes in its own way', () => {
   const wolf = strikeVelocity('wolf', caster, victim, false);
   const mantis = strikeVelocity('mantis', caster, victim, false);
   const mammoth = strikeVelocity('mammoth', caster, victim, false);
+  const scorpion = strikeVelocity('scorpion', caster, victim, false);
   assert.ok(phoenix.x > phoenix.z && phoenix.z > dragon.z);
   assert.ok(wolf.z > phoenix.z && wolf.x > 0);
   const speed = v => Math.hypot(v.x, v.z);
-  for (const v of [sword, eclipse, dragon, thunder, phoenix, wolf, mantis, mammoth]) assert.ok(Math.abs(speed(v) - SUMMON.speed) < 0.001);
+  for (const v of [sword, eclipse, dragon, thunder, phoenix, wolf, mantis, mammoth, scorpion]) assert.ok(Math.abs(speed(v) - SUMMON.speed) < 0.001);
   assert.ok(eclipse.x > 0 && eclipse.z > eclipse.x);
   assert.ok(strikeVelocity('eclipse', caster, { x: 2, z: -1 }, false).z < 0);
   // Gergaji: ke ujung arena terdekat, di sini ujung +x.
   assert.ok(mantis.x / speed(mantis) > 0.9 && strikeVelocity('mantis', caster, { x: -2, z: 1 }, false).x < 0);
+  // Sengatan: menyerong ke pojok arena di sisi lawan.
+  assert.ok(scorpion.x > 0 && Math.abs(scorpion.x - scorpion.z) < 0.001);
+  assert.ok(strikeVelocity('scorpion', caster, { x: -5, z: -1 }, false).x < 0);
   // Gempa: menjauhi pemanggil tetapi terutama ke arah dinding, juga di ujung ring.
   assert.ok(mammoth.x > 0 && mammoth.z > phoenix.z);
   assert.ok(strikeVelocity('mammoth', { x: 0, z: 0 }, { x: 9, z: 0 }, false).x > SUMMON.speed * 0.99);

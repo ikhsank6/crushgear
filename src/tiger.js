@@ -1,32 +1,16 @@
 import * as THREE from 'three';
 import { SUMMON } from './jurus.js';
+import { cloneSpirit, shareGeometry } from './spirit-models.js';
 
 let template;
 
 export function useTigerModel(scene) {
-  template = scene.getObjectByName('tiger');
-  template.traverse(node => {
-    if (node.isMesh) node.geometry.userData.shared = true;
-  });
+  template = shareGeometry(scene.getObjectByName('tiger'));
 }
 
 export function makeTiger(colors) {
-  const root = template.clone();
+  const root = cloneSpirit(template, colors, 'tiger_');
   root.rotation.order = 'YXZ';
-  // Tiap pemanggilan punya pose dan transparansi sendiri, termasuk saat kedua pemain memakai White Tiger.
-  const materials = new Map();
-  root.traverse(node => {
-    if (!node.isMesh) return;
-    const source = node.material;
-    if (!materials.has(source)) {
-      const surface = source.clone();
-      surface.transparent = true;
-      surface.toneMapped = false;
-      materials.set(source, surface);
-      colors.skin['tiger_' + source.name] = surface;
-    }
-    node.material = materials.get(source);
-  });
 
   const legs = [];
   for (const side of ['left', 'right']) {

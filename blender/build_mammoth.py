@@ -1,4 +1,4 @@
-"""Mammoth: gear bertema gajah purba dengan capit gading dan roda duri.
+"""Mammoth: gear bertema gajah purba dengan capit gading dan roda mahkota.
 
 Dipisah dari build_assets.py dan hanya meminjam fungsi bantunya.
     blender -b --python blender/build_mammoth.py
@@ -24,14 +24,12 @@ from build_assets import (  # noqa: E402
     export,
     fin,
     finish_painted_model,
-    flush_screw,
     glow,
     join_as,
     inset,
     lathe,
     lettering,
     loft,
-    marking,
     material,
     mesh_object,
     panel,
@@ -39,31 +37,7 @@ from build_assets import (  # noqa: E402
     rail,
     reset,
     side_panel,
-    top_z,
 )
-
-# Penampang loft: (y, half_width, z_bottom, z_shoulder, z_top, top_half_width). Depan = -Y.
-BODY = [
-    (-0.74, 0.40, 0.40, 0.56, 0.68, 0.24),
-    (-0.36, 0.54, 0.40, 0.66, 0.80, 0.30),
-    (0.34, 0.58, 0.40, 0.70, 0.86, 0.34),
-    (1.04, 0.52, 0.42, 0.68, 0.82, 0.30),
-    (1.28, 0.40, 0.46, 0.62, 0.72, 0.22),
-]
-HEAD = [
-    (-1.50, 0.19, 0.42, 0.60, 0.72, 0.13),
-    (-1.36, 0.31, 0.39, 0.70, 0.92, 0.18),
-    (-1.02, 0.41, 0.38, 0.84, 1.10, 0.25),
-    (-0.77, 0.34, 0.39, 0.76, 1.03, 0.22),
-    (-0.56, 0.27, 0.42, 0.68, 0.83, 0.17),
-]
-TURRET = [
-    (0.20, 0.20, 0.80, 0.89, 0.95, 0.11),
-    (0.54, 0.27, 0.80, 1.06, 1.20, 0.14),
-    (0.98, 0.27, 0.78, 1.14, 1.33, 0.13),
-    (1.26, 0.20, 0.70, 1.00, 1.15, 0.10),
-]
-
 
 # Penghematan berkas: komponen mungil tidak perlu tepi membulat dan segmennya cukup sedikit.
 # Bentuk besarnya tidak berubah, tetapi model jadi seringan Skyfang.
@@ -184,479 +158,353 @@ def half_disc(radius, center_y=-1.22, steps=18):
     ]
 
 
-def bezier(a, b, c, count):
-    return [
-        tuple((1 - t) ** 2 * p + 2 * (1 - t) * t * q + t**2 * r for p, q, r in zip(a, b, c))
-        for t in (i / (count - 1) for i in range(count))
-    ]
+def slope(sections, side, y, t, lift=0.0):
+    """Titik pada bidang miring loft: t = 0 di bahu, 1 di tepi atas."""
+    for a, b in zip(sections, sections[1:]):
+        if y <= b[0]:
+            break
+    f = (y - a[0]) / (b[0] - a[0])
+    half, shoulder, top, top_half = (a[i] + (b[i] - a[i]) * f for i in (1, 3, 4, 5))
+    dx, dz = half - top_half, top - shoulder
+    length = (dx * dx + dz * dz) ** 0.5
+    return (
+        side * (half - dx * t + lift * dz / length),
+        y,
+        shoulder + dz * t + lift * dx / length,
+    )
 
 
-def mammoth():
-    bpy.context.scene["edge_segments"] = 1
-    silver = material("Mammoth silver", "#b7c1d0", 0.72, 0.31, 0.16)
-    gunmetal = material("Mammoth gunmetal", "#353e50", 0.64, 0.35, 0.12)
-    bronze = material("Mammoth bronze", "#b86329", 0.65, 0.32, 0.27)
-    umber = material("Mammoth umber", "#532c20", 0.54, 0.39, 0.18)
-    black = material("Mammoth rubber", "#121318", 0.05, 0.66)
-    blue = material("Mammoth cobalt", "#1045a2", 0.44, 0.27, 0.35)
-    red = material("Mammoth red", "#d2382d", 0.3, 0.34, 0.2)
-    gold = material("Machined brass", "#eca548", 0.72, 0.28, 0.2)
-    ivory = material("Ceramic edge", "#fff1d3", 0.24, 0.28, 0.23)
-    ice = glow("Arc light", "#47dfff", 2.4)
-    white = material("Mammoth print", "#eef1f5", 0.1, 0.45)
-    ember = glow("Mammoth eye", "#ff5114", 3.2)
-
-    # Rangka dan gandar.
-    box("Floor pan", (0, 0.16, 0.21), (0.88, 1.92, 0.18), black, 0.035)
-    box("Motor housing", (0, 0.2, 0.38), (0.98, 1.84, 0.24), gunmetal, 0.05)
-    box("Neck block", (0, -0.78, 0.44), (0.56, 0.42, 0.30), gunmetal, 0.05)
-    for side in (-1, 1):
-        for y in (-0.42, 0.72):
-            cylinder("Drive tyre", (side * 0.625, y, 0.31), 0.31, 0.204, black, True, 28, 0.021)
-            cylinder("Drive rim", (side * 0.717, y, 0.31), 0.24, 0.048, gunmetal, True, 20, 0)
-            cylinder("Gearbox", (side * 0.60, y, 0.31), 0.16, 0.34, gunmetal, True, 14, 0)
-            cylinder("Axle", (side * 0.74, y, 0.31), 0.085, 0.14, silver, True, 10, 0)
-
-    # Roda duri: satu duri panjang di poros, enam duri pendek mengelilinginya.
-    # Keempatnya berbagi satu mesh (sisi kiri dicerminkan) supaya berkas model tetap ringan.
-    hub = (0.86, -0.42, 0.31)
+def crown_wheel(silver, gunmetal, black, blue):
+    """Lonceng perak berbibir lebar yang berujung mahkota lima duri pipih."""
+    hub = (0.93, -0.57, 0.31)
+    side = (1, 0, 0)
     parts = [
-        lathe("Tire", hub, (1, 0, 0), [(-0.10, 0.21), (-0.08, 0.285), (0.02, 0.285), (0.04, 0.24)], black, 20),
-        lathe("Collar", hub, (1, 0, 0), [(0.02, 0.27), (0.035, 0.30), (0.075, 0.30), (0.09, 0.27)], gunmetal, 20),
-        lathe(
-            "Bell",
-            hub,
-            (1, 0, 0),
-            [(0.07, 0.266), (0.088, 0.28), (0.12, 0.267), (0.19, 0.224), (0.25, 0.165)],
-            silver,
-            24,
-        ),
-        lathe("Blue bearing", hub, (1, 0, 0), [(0.206, 0.21), (0.239, 0.201), (0.272, 0.147)], blue, 24),
-        lathe("Retainer", hub, (1, 0, 0), [(0.263, 0.157), (0.285, 0.151), (0.299, 0.134)], gold, 12),
-        lathe("Hub cap", hub, (1, 0, 0), [(0.282, 0.119), (0.31, 0.125), (0.335, 0.095)], gunmetal, 10),
-        lathe("Center spike", hub, (1, 0, 0), [(0.31, 0.095), (0.37, 0.082), (0.54, 0.004)], silver, 8),
+        lathe("Axle root", hub, side, [(-0.13, 0.15), (-0.05, 0.15)], black, 12),
+        lathe("Bell lip", hub, side, [(-0.06, 0.27), (-0.035, 0.30), (0.0, 0.30), (0.018, 0.272)], silver, 28),
+        lathe("Bell", hub, side, [(0.01, 0.268), (0.05, 0.252), (0.195, 0.188), (0.21, 0.172)], silver, 24),
+        lathe("Bell seam", hub, side, [(0.205, 0.166), (0.222, 0.166)], black, 16),
+        lathe("Crown base", hub, side, [(0.218, 0.178), (0.27, 0.172), (0.285, 0.13)], silver, 10),
+        lathe("Crown core", hub, side, [(0.28, 0.085), (0.31, 0.075)], blue, 10),
     ]
-    for i in range(18):
-        a = i * pi / 9
-        cleat = box(
-            "Tread", (0.829, hub[1] + 0.286 * cos(a), 0.31 + 0.286 * sin(a)), (0.134, 0.042, 0.067), black, 0.006
+    for i in range(5):
+        a = i * 2 * pi / 5 + pi / 2
+        c, s = cos(a), sin(a)
+
+        def at(offset, radius, across=0.0):
+            return (hub[0] + offset, hub[1] + radius * c - across * s, hub[2] + radius * s + across * c)
+
+        # Duri berpunggung tajam: segitiga lebar di pangkal, satu titik di ujung.
+        base = [at(0.235, 0.172, -0.098), at(0.235, 0.198), at(0.235, 0.172, 0.098), at(0.235, 0.11)]
+        parts.append(
+            mesh_object(
+                "Crown spike", [*base, at(0.475, 0.15)], [(0, 1, 2, 3), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], silver
+            )
         )
-        cleat.rotation_euler.x = a
-        parts.append(cleat)
-    for i in range(6):
-        a = i * pi / 3
-        root = (hub[0] + 0.16, hub[1] + 0.17 * cos(a), 0.31 + 0.17 * sin(a))
-        aim = (1, 0.5 * cos(a), 0.5 * sin(a))
-        parts.append(lathe("Spike socket", root, aim, [(-0.02, 0.078), (0.075, 0.07)], gunmetal, 6))
-        parts.append(lathe("Lock ring", root, aim, [(0.054, 0.077), (0.076, 0.076), (0.088, 0.055)], bronze, 12))
-        parts.append(lathe("Spike", root, aim, [(0.07, 0.058), (0.12, 0.048), (0.27, 0.003)], silver, 6))
+        b = a + pi / 5
+        for j in range(3):
+            o = 0.066 + j * 0.036
+            r = 0.254 - (o - 0.05) * 0.44
+            w = 0.045 - j * 0.006
+            parts.append(
+                rail(
+                    "Bell vent",
+                    (hub[0] + o, hub[1] + r * cos(b) + w * sin(b), hub[2] + r * sin(b) - w * cos(b)),
+                    (hub[0] + o, hub[1] + r * cos(b) - w * sin(b), hub[2] + r * sin(b) + w * cos(b)),
+                    0.015,
+                    0.02,
+                    gunmetal,
+                )
+            )
     wheel = join_as("spin_right_front", parts)
-    for name, x, y in (
-        ("spin_left_front", -0.86, -0.42),
-        ("spin_right_rear", 0.86, 0.72),
-        ("spin_left_rear", -0.86, 0.72),
-    ):
+    for name, x, y in (("spin_left_front", -0.93, -0.57), ("spin_right_rear", 0.93, 0.50), ("spin_left_rear", -0.93, 0.50)):
         copy = wheel.copy()
         copy.name = name
         copy.location = (x, y, 0.31)
         copy.scale.x = 1 if x > 0 else -1
         bpy.context.collection.objects.link(copy)
 
-    # Inti daya dan kisi pendingin di antara dua selang hidraulis.
-    loft("Body shell", BODY, bronze, 0.025)
-    decal("Service hatch", BODY, [(-0.22, -0.36), (0.22, -0.36), (0.225, 0.23), (-0.225, 0.23)], gunmetal)
-    for y in (-0.291, -0.231, 0.108, 0.168):
-        box("Deck grille", (0, y, top_z(BODY, y) + 0.023), (0.31, 0.032, 0.015), black, 0.003)
-    axis = (0, -0.085, 1)
-    core = (0, -0.053, 0.843)
-    lathe("Drive socket", core, axis, [(0, 0.193), (0.05, 0.193), (0.069, 0.161)], black, 12)
-    lathe("Ratchet", core, axis, [(0.05, 0.177), (0.09, 0.166), (0.093, 0.151)], gold, 12)
-    lathe("Inductor", core, axis, [(0.089, 0.13), (0.111, 0.126)], blue, 24)
-    lathe("Ion ring", core, axis, [(0.109, 0.093), (0.12, 0.09)], ice, 24)
-    lathe("Rotor", core, axis, [(0.118, 0.066), (0.126, 0.055)], gunmetal, 6)
 
-    # Pelindung roda bertingkat dengan pelat sisi, sirip dan garis balap.
-    for y in (-0.42, 0.72):
-        for side in (-1, 1):
-
-            def wing(x, dy, rise=0):
-                return (
-                    side * x,
-                    y + (0.083 if y < 0 else 0) + dy * (0.62 if y < 0 else 0.78),
-                    0.735 - (x - 0.46) * 0.19 + rise,
-                )
-
-            def shield(name, outline, height, thickness, paint, bevel=0.008):
-                panel(name, [wing(x, v, height) for x, v in outline], paint, thickness, bevel)
-
-            fender = [
-                (0.414, -0.43),
-                (0.775, -0.389),
-                (1.036, -0.179),
-                (1.044, 0.187),
-                (0.93, 0.34),
-                (0.69, 0.432),
-                (0.435, 0.34),
-            ]
-            shield("Fender skirt", fender, -0.042, 0.061, gunmetal)
-            shield("Copper fender", fender, 0.012, 0.062, bronze, 0.014)
-            shield("Black reveal", inset(fender, 0.88), 0.074, 0.019, black)
-            shield("Shoulder armour", inset(fender, 0.823), 0.091, 0.035, umber)
-            shield(
-                "Cobalt sweep",
-                [(0.492, -0.29), (0.624, -0.275), (0.914, 0.029), (0.923, 0.168), (0.791, 0.12)],
-                0.126,
-                0.009,
-                blue,
-                0,
-            )
-            shield(
-                "Pinstripe",
-                [(0.651, -0.256), (0.689, -0.251), (0.928, -0.008), (0.929, 0.038)],
-                0.126,
-                0.008,
-                ivory,
-                0,
-            )
-            for j in range(3):
-                v = 0.015 + j * 0.081
-                shield(
-                    "Sunken vent",
-                    [(0.529, v), (0.695, v + 0.02), (0.739, v + 0.081), (0.549, v + 0.06)],
-                    0.127,
-                    0.011,
-                    black,
-                    0.003,
-                )
-                rail(
-                    "Louvre",
-                    wing(0.55, v + 0.055, 0.143),
-                    wing(0.73, v + 0.075, 0.143),
-                    0.023,
-                    0.022,
-                    bronze,
-                    0.003,
-                )
-            for a, b in zip(fender[1:4], fender[2:5]):
-                rail("Armour binding", wing(*a, 0.044), wing(*b, 0.044), 0.039, 0.056, silver, 0.006)
-            for x, v in ((0.82, -0.19), (0.845, 0.226)):
-                lathe("Stud", wing(x, v, 0.125), (side * 0.19, 0, 1), [(0, 0.032), (0.018, 0.029)], silver, 6)
-            rail("Marker bezel", wing(1.045, -0.132, 0.045), wing(1.045, 0.111, 0.045), 0.046, 0.056, black)
-            rail(
-                "Marker light",
-                wing(1.072, -0.111, 0.045),
-                wing(1.072, 0.086, 0.045),
-                0.009,
-                0.019,
-                ice if y < 0 else red,
-                0.002,
-            )
-
-    # Pelat nama di celah antara dua roda.
-    for side in (-1, 1):
-        box("Step", (side * 0.631, 0.15, 0.423), (0.218, 0.432, 0.154), black, 0.025)
-        for i in range(4):
-            box("Step rib", (side * 0.731, 0.006 + 0.092 * i, 0.422), (0.03, 0.046, 0.11), gunmetal, 0.005)
-        badge = [(-0.092, 0.495), (0.328, 0.495), (0.392, 0.579), (0.359, 0.676), (-0.056, 0.676), (-0.129, 0.602)]
-        face = lambda y, z: 0.799
-        badge_print = side_panel(side, "Maker plate", badge, face, 0.22, bronze, 0.012)
-        badge_print(inset(badge, 0.9), black)
-        lettering(side, "MAMMOTH", 0.13, 0.585, 0.397, 0.074, 0, face, ivory, 0.005)
-
-    # Pelindung dahi mengapit lensa yang menghadap serong ke depan.
-    loft("Cranium", HEAD, gunmetal, 0.026)
-    crown = [
-        (-1.53, 0.16, 0.632, 0.704, 0.759, 0.089),
-        (-1.36, 0.269, 0.716, 0.88, 0.967, 0.157),
-        (-1.02, 0.379, 0.878, 1.055, 1.16, 0.223),
-        (-0.77, 0.324, 0.784, 0.959, 1.09, 0.189),
-        (-0.626, 0.231, 0.675, 0.781, 0.897, 0.148),
+def tusks(silver, pale, gunmetal, black, blue):
+    """Dua gading perak pipih yang rebah di kiri kanan cakram; pangkalnya engsel capit."""
+    hinge = (0.665, -1.10, 0.30)
+    path = [
+        (0.655, -1.00, 0.29), (0.675, -1.10, 0.295), (0.695, -1.30, 0.30), (0.695, -1.52, 0.305),
+        (0.655, -1.74, 0.31), (0.58, -1.95, 0.32), (0.475, -2.14, 0.335), (0.34, -2.34, 0.355),
     ]
-    loft("Steel crown", crown, silver, 0.019)
-    for a, b in zip(crown, crown[1:]):
-        for factor, paint, lift in [(1, gunmetal, 0.008), (0.84, blue, 0.018)]:
-            w, v = (section[5] * factor for section in (a, b))
-            decal("Crown enamel", crown, [(-w, a[0]), (w, a[0]), (v, b[0]), (-v, b[0])], paint, lift)
-    for size, paint, lift in [(1, gold, 0.032), (0.72, black, 0.043), (0.39, ice, 0.053)]:
-        decal(
-            "Power diamond",
-            crown,
-            [(x * size, -1.188 + y * size) for x, y in [(0, -0.151), (0.124, 0), (0, 0.145), (-0.124, 0)]],
-            paint,
-            lift,
-        )
-    for side in (-1, 1):
-
-        def visor(x, z, depth=0):
-            return (side * x, -1.53 + 0.68 * (x - 0.18) + 0.21 * (z - 0.7) - depth, z)
-
-        lens = [(0.155, 0.713), (0.431, 0.821), (0.387, 0.655), (0.225, 0.621)]
-        for ratio, depth, paint in [(1.14, 0, bronze), (1, 0.012, black), (0.71, 0.025, ember)]:
-            panel("Eye", [visor(x, z, depth) for x, z in inset(lens, ratio)], paint, 0.009)
-        marking(
-            "Pupil",
-            [visor(x, z, 0.028) for x, z in [(0.285, 0.728), (0.306, 0.738), (0.302, 0.666), (0.282, 0.665)]],
-            black,
-            (side, -1, 0),
-        )
-        sweep(
-            "Heavy brow",
-            [visor(0.139, 0.74, 0.015), visor(0.411, 0.852, 0.022), (side * 0.457, -1.024, 1.042)],
-            [0.059, 0.121, 0.037],
-            [0.057, 0.089, 0.024],
-            silver,
-        )
-        sweep(
-            "Malar plate",
-            [visor(0.155, 0.572), visor(0.377, 0.609), (side * 0.425, -1.064, 0.746)],
-            [0.106, 0.128, 0.064],
-            [0.133, 0.118, 0.056],
-            bronze,
-        )
-        for j in range(3):
-            y = -1.245 + 0.064 * j
-            rail(
-                "Temple vent",
-                (side * 0.372, y, 0.697 + 0.022 * j),
-                (side * 0.416, y + 0.073, 0.801 + 0.022 * j),
-                0.023,
-                0.034,
-                black,
-                0.004,
-            )
-        # Telinga berupa pelat kipas berengsel, dengan bingkai kuningan.
-        ear = [
-            (-1.076, 0.505),
-            (-0.807, 0.394),
-            (-0.354, 0.545),
-            (-0.237, 1.015),
-            (-0.402, 1.284),
-            (-0.648, 1.356),
-            (-0.948, 1.046),
-        ]
-
-        def ear_x(v, h):
-            return 0.405 + 0.424 * (h - 0.5) + 0.084 * (v + 0.98)
-
-        for factor, depth, paint in [
-            (1, 0, gunmetal),
-            (0.946, 0.019, gold),
-            (0.88, 0.037, bronze),
-            (0.747, 0.056, umber),
-            (0.668, 0.068, blue),
-        ]:
-            side_panel(side, "Auricle", inset(ear, factor), lambda v, h: ear_x(v, h) + depth, 0.089, paint, 0.01)
-        for v, h in [(-0.748, 1.057), (-0.591, 1.156), (-0.423, 1.035), (-0.471, 0.811)]:
-            rail(
-                "Fan rib",
-                (side * (ear_x(-0.79, 0.672) + 0.081), -0.79, 0.672),
-                (side * (ear_x(v, h) + 0.081), v, h),
-                0.037,
-                0.029,
-                gold,
-                0.005,
-            )
-        hinge = (side * 0.445, -0.821, 0.617)
-        for radius, end, paint in [
-            (0.144, 0.188, gunmetal),
-            (0.116, 0.203, silver),
-            (0.087, 0.214, black),
-            (0.059, 0.225, ice),
-        ]:
-            lathe(
-                "Ear pivot",
-                hinge,
-                (side, 0, 0),
-                [(end - 0.047, radius), (end - 0.009, radius), (end, radius * 0.89)],
-                paint,
-                12,
-            )
-        for y, z in [(-0.622, 1.284), (-0.323, 1.014)]:
-            cylinder("Ear screw", (side * (ear_x(y, z) + 0.039), y, z), 0.027, 0.049, silver, True, 6, 0.002)
-
-    # Belalai baja dengan sambungan lentur dan dua lubang di ujungnya.
-    trunk = [
-        (-1.431, 0.637),
-        (-1.544, 0.648),
-        (-1.654, 0.632),
-        (-1.748, 0.579),
-        (-1.817, 0.503),
-        (-1.885, 0.441),
-        (-1.974, 0.424),
-        (-2.059, 0.452),
-        (-2.117, 0.505),
+    parts = [
+        sweep("Tusk", path, [0.23, 0.285, 0.30, 0.275, 0.24, 0.195, 0.13, 0.012],
+              [0.17, 0.22, 0.235, 0.225, 0.20, 0.165, 0.115, 0.012], silver, origin=hinge),
+        sweep("Tusk keel", path[1:7], [0.31, 0.325, 0.30, 0.262, 0.212, 0.14], [0.05, 0.055, 0.055, 0.05, 0.045, 0.03],
+              gunmetal, origin=hinge),
     ]
-    for i, (a, b) in enumerate(zip(trunk, trunk[1:])):
-        start = Vector((0, *a))
-        d = Vector((0, *b)) - start
-        r = 0.171 - 0.009 * i
-        lathe("Flex joint", start, d, [(-0.047, r * 0.84), (d.length + 0.026, r * 0.81)], black, 10)
-        lathe(
-            "Trunk armour",
-            start,
-            d,
-            [(0, r * 0.91), (0.012, r), (d.length - 0.019, r * 0.966), (d.length - 0.008, r * 0.834)],
-            silver if i not in (0, 5) else bronze,
-            12,
-        )
-        lathe("Gasket", start, d, [(-0.009, r * 0.937), (0.003, r * 0.948)], gunmetal, 12)
-    nozzle = (0, *trunk[-1])
-    lathe("Nozzle", nozzle, (0, -1, 0.7), [(-0.04, 0.098), (0, 0.127), (0.061, 0.12), (0.07, 0.095)], gunmetal, 12)
-    for s in (-1, 1):
-        p = (s * 0.048, -2.117, 0.505)
-        lathe("Nostril lip", p, (0, -1, 0.7), [(0.06, 0.044), (0.079, 0.042)], gold, 10)
-        lathe("Nostril", p, (0, -1, 0.7), [(0.078, 0.032), (0.081, 0.029)], black, 10)
 
-    # Rahang setengah lingkaran di bawah belalai.
-    cylinder("Jaw bearing", (0, -1.27, 0.352), 0.252, 0.113, black, False, 24, 0.006)
-    cylinder("Jaw mount", (0, -1.27, 0.378), 0.23, 0.142, bronze, False, 12, 0.008)
-    plate("Jaw ring", half_disc(0.55), 0.13, 0.27, silver, 0.022)
-    plate("Jaw stripe", half_disc(0.562), 0.185, 0.215, red, 0.004)
-    plate("Jaw deck", half_disc(0.46), 0.27, 0.305, gunmetal, 0.01)
-    plate("Jaw core", half_disc(0.24), 0.305, 0.335, silver, 0.008)
-    for x, y in half_disc(0.36, steps=8)[1:-1]:
-        cylinder("Jaw stud", (x, y, 0.31), 0.028, 0.026, silver, False, 8, 0.004)
+    def face(points, lift):
+        # Koordinat (menyamping, sepanjang) terhadap garis tengah gading.
+        out = []
+        for u, y in points:
+            for a, b in zip(path, path[1:]):
+                if y >= b[1]:
+                    break
+            f = (y - a[1]) / (b[1] - a[1])
+            top = [0.085, 0.11, 0.1175, 0.1125, 0.10, 0.0825, 0.0575, 0.006]
+            k = path.index(a)
+            out.append((a[0] + (b[0] - a[0]) * f + u, y, a[2] + (b[2] - a[2]) * f + top[k] + (top[k + 1] - top[k]) * f + lift))
+        return out
 
-    # Gading melengkung naik. Semua lapisan memakai garis tengah dan engsel yang sama.
-    for side, tag in ((-1, "left"), (1, "right")):
-        hinge = (side * 0.52, -0.98, 0.303)
-        rail("Tusk arm", (side * 0.188, -0.78, 0.334), hinge, 0.208, 0.163, gunmetal, 0.019)
-        rail("Hydraulic rod", (side * 0.218, -0.79, 0.425), (side * 0.523, -0.98, 0.405), 0.066, 0.049, silver)
-        if side < 0:
-            continue
-        arc = bezier(hinge, (side * 1.125, -1.516, 0.097), (side * 0.839, -1.939, 0.251), 9)
-        arc += bezier(arc[-1], (side * 0.645, -2.223, 0.37), (side * 0.325, -2.35, 0.658), 8)[1:]
-        widths, heights = [], []
-        for i in range(len(arc)):
-            t = i / (len(arc) - 1)
-            widths.append(0.009 + (0.238 + 0.104 * sin(t * pi)) * (1 - t**2.34))
-            heights.append(0.008 + 0.23 * (1 - t**1.71))
+    plate_outline = [(-0.055, -1.05), (0.055, -1.05), (0.088, -1.13), (0.088, -1.44), (0.0, -1.56), (-0.088, -1.44), (-0.088, -1.13)]
+    parts.append(panel("Tusk recess", face(plate_outline, -0.004), black, 0.012))
+    parts.append(panel("Tusk plate", face(inset(plate_outline, 0.86), 0.006), pale, 0.012))
+    for u in (-0.03, 0.03):
+        parts.append(panel("Tusk slot", face([(u - 0.012, -1.12), (u + 0.012, -1.12), (u + 0.012, -1.28), (u - 0.012, -1.28)], 0.019), black, 0.004))
+    for y, paint, lift, w in ((-1.33, black, 0.019, 0.05), (-1.40, black, 0.019, 0.05), (-1.60, gunmetal, 0.003, 0.085), (-1.68, gunmetal, 0.003, 0.08), (-1.76, gunmetal, 0.003, 0.07)):
+        for s in (-1, 1):
+            parts.append(panel("Chevron", face([(0, y - 0.045), (s * w, y), (s * w, y + 0.026), (0, y - 0.019)], lift), paint, 0.006))
+    gem = [(0, -1.86), (0.05, -1.95), (0.005, -2.07), (-0.045, -1.97)]
+    parts.append(panel("Tip bezel", face(gem, 0.0), gunmetal, 0.01))
+    parts.append(panel("Tip facet", face(inset(gem, 0.66), 0.009), blue, 0.006))
+    right = join_as("snap_right", parts)
+    left = right.copy()
+    left.name = "snap_left"
+    left.location.x = -right.location.x
+    left.scale.x = -1
+    bpy.context.collection.objects.link(left)
 
-        parts = [sweep("Ivory", arc, widths, heights, ivory, origin=hinge)]
-        # Alur dipasang pada bidang atas tiap ruas, termasuk di bagian yang menanjak.
-        for name, start, stop, frac, thickness, lift, paint in [
-            ("Blade back", 0, 13, 1.065, 0.46, 0, silver),
-            ("Blade channel", 0, 15, 0.465, 0.10, 0.487, gunmetal),
-            ("Enamel", 1, 14, 0.267, 0.07, 0.526, blue),
-            ("Light guide", 3, 12, 0.064, 0.05, 0.559, ice),
-        ]:
-            path = []
-            for i in range(start, stop):
-                forward = Vector(arc[i + 1]) - Vector(arc[max(i - 1, 0)])
-                across = forward.cross(Vector((0, 0, 1))).normalized()
-                up = across.cross(forward).normalized()
-                path.append(Vector(arc[i]) + up * heights[i] * lift)
-            parts.append(
-                sweep(
-                    name,
-                    path,
-                    [w * frac for w in widths[start:stop]],
-                    [h * thickness for h in heights[start:stop]],
-                    paint,
-                    origin=hinge,
-                )
-            )
-        for i in (2, 3, 4):
-            direction = Vector(arc[i + 1]) - Vector(arc[i - 1])
-            r = widths[i] * 0.58
-            parts.append(
-                lathe(
-                    "Tusk cuff",
-                    arc[i],
-                    direction,
-                    [(-0.056, r * 0.97), (-0.043, r), (0.039, r), (0.048, r * 0.96)],
-                    bronze if i != 3 else gunmetal,
-                    12,
-                )
-            )
-            parts.append(lathe("Cuff trim", arc[i], direction, [(0.022, r * 1.01), (0.037, r * 1.01)], gold, 12))
-        for r, lo, hi, paint in [
-            (0.181, -0.157, 0.139, gunmetal),
-            (0.162, 0.119, 0.164, bronze),
-            (0.129, 0.149, 0.18, gold),
-            (0.103, 0.172, 0.199, black),
-            (0.066, 0.183, 0.213, silver),
-        ]:
-            parts.append(
-                lathe("Claw pivot", hinge, (0, 0, 1), [(lo, r), (hi - 0.009, r), (hi, r * 0.92)], paint, 12)
-            )
-        parts.append(box("Drive slot", (hinge[0], hinge[1], 0.518), (0.085, 0.019, 0.009), black, 0.002))
-        right = join_as("snap_" + tag, parts)
-        left = right.copy()
-        left.name = "snap_left"
-        left.location.x = -right.location.x
-        left.scale.x = -1
-        bpy.context.collection.objects.link(left)
 
-    # Sirip punggung, kisi udara dan knalpot ganda.
-    loft("Turret", TURRET, gunmetal, 0.026)
-    for a, b in zip(TURRET, TURRET[1:]):
-        for width, paint, rise in [(1, bronze, 0.009), (0.81, black, 0.019)]:
-            u, v = a[5] * width, b[5] * width
-            decal("Backbone", TURRET, [(-u, a[0]), (u, a[0]), (v, b[0]), (-v, b[0])], paint, rise)
-    for y in (0.59, 0.665, 0.74, 0.815, 0.89):
-        rail(
-            "Turbine vane",
-            (-0.105, y, top_z(TURRET, y) + 0.041),
-            (0.105, y, top_z(TURRET, y) + 0.041),
-            0.036,
-            0.034,
-            silver,
-            0.003,
-        )
-    for s in (-1, 1):
-        side_panel(
-            s,
-            "Turret vent",
-            [(0.404, 0.94), (0.55, 1.041), (0.991, 1.115), (1.167, 0.965), (0.986, 0.86), (0.574, 0.866)],
-            lambda y, z: 0.294,
-            0.083,
-            black,
-        )
+def mammoth():
+    bpy.context.scene["edge_segments"] = 1
+    silver = material("Mammoth silver", "#858e9c", 0.7, 0.3, 0.16)
+    pale = material("Mammoth plate", "#c3cad3", 0.35, 0.34, 0.12)
+    gunmetal = material("Mammoth gunmetal", "#4b5361", 0.64, 0.35, 0.12)
+    bronze = material("Mammoth bronze", "#65402a", 0.62, 0.31, 0.25)
+    umber = material("Mammoth umber", "#40291c", 0.5, 0.4, 0.15)
+    black = material("Mammoth rubber", "#14151a", 0.05, 0.6)
+    blue = material("Mammoth cobalt", "#1259b8", 0.3, 0.28, 0.3)
+    pink = material("Mammoth trim", "#e83f77", 0.12, 0.34, 0.2)
+    amber = material("Mammoth caution", "#ffae1a", 0.1, 0.35)
+    ice = glow("Arc light", "#47dfff", 2.4)
+    ember = glow("Mammoth eye", "#ff5114", 3.2)
+
+    # Rangka, gandar, dan badan tengah.
+    box("Floor pan", (0, 0.16, 0.22), (0.86, 1.98, 0.18), black, 0.03)
+    box("Motor housing", (0, 0.24, 0.42), (0.98, 1.72, 0.26), umber, 0.04)
+    box("Neck block", (0, -0.78, 0.42), (0.60, 0.44, 0.30), gunmetal, 0.04)
+    for side in (-1, 1):
+        for y in (-0.57, 0.50):
+            box("Axle carrier", (side * 0.60, y, 0.31), (0.44, 0.27, 0.22), gunmetal, 0.03)
+            lathe("Axle collar", (side * 0.76, y, 0.31), (side, 0, 0), [(0, 0.19), (0.08, 0.19), (0.11, 0.16)], silver, 16)
+        for i in range(5):
+            box("Side rib", (side * 0.51, -0.21 + 0.09 * i, 0.37), (0.06, 0.045, 0.15), gunmetal, 0)
+        lettering(side, "MAMMOTH", 0.38, 0.612, 0.38, 0.085, 0, lambda y, z: 0.885, pale, 0.004)
+
+    crown_wheel(silver, gunmetal, black, blue)
+
+    # Pelat telinga: badan perunggu tebal, muka perak berkisi yang landai ke luar.
+    def ear(side, points, lift):
+        return [(side * u, v, 0.865 - 0.38 * (u - 0.40) + 0.20 * (v + 0.5) + lift) for u, v in points]
+
+    shield = [(0.38, -0.06), (0.885, -0.10), (0.875, -0.33), (0.80, -0.58), (0.68, -0.78), (0.52, -0.95), (0.38, -0.95)]
+    rear_face = [(0.40, -0.10), (0.845, -0.135), (0.835, -0.32), (0.812, -0.415), (0.40, -0.40)]
+    front_face = [(0.40, -0.425), (0.803, -0.44), (0.765, -0.57), (0.65, -0.76), (0.515, -0.90), (0.40, -0.90)]
+    for side in (-1, 1):
+        panel("Ear armour", ear(side, shield, -0.30), bronze, 0.30, 0.022)
+        panel("Ear skirt", ear(side, inset(shield, 0.95), -0.36), umber, 0.08)
+        panel("Ear reveal", ear(side, inset(shield, 0.955), -0.004), black, 0.012)
+        panel("Ear rear plate", ear(side, rear_face, 0.006), pale, 0.02)
+        panel("Ear front plate", ear(side, front_face, 0.006), pale, 0.02)
         for i in range(4):
-            y = 0.56 + 0.112 * i
-            rail(
-                "Intake fin",
-                (s * 0.309, y, 0.903),
-                (s * 0.309, y + 0.081, 1.018 + 0.014 * i),
-                0.033,
-                0.042,
-                bronze,
-                0.005,
-            )
-        edge = [(0.789, 0.89), (0.912, 1.08), (1.415, 1.44), (1.366, 1.131), (1.23, 0.91)]
-        vane = side_panel(s, "Tail wing", edge, lambda y, z: 0.359 + 0.24 * (z - 0.85), 0.058, silver, 0.011)
-        vane(inset(edge, 0.84), blue)
-        vane([(1.08, 1.131), (1.343, 1.356), (1.288, 1.202)], ivory, 2)
-        vane([(0.899, 0.933), (1.266, 1.083), (1.205, 0.965)], bronze, 2)
-        p = (s * 0.209, 1.175, 0.677)
-        for name, profile, paint in [
-            ("Exhaust shroud", [(0, 0.147), (0.161, 0.162), (0.187, 0.146)], gunmetal),
-            ("Exhaust trim", [(0.177, 0.147), (0.22, 0.143), (0.233, 0.127)], silver),
-            ("Hot ring", [(0.231, 0.11), (0.236, 0.106)], ember),
-            ("Exhaust throat", [(0.233, 0.089), (0.238, 0.083)], black),
-        ]:
-            lathe(name, p, (0, 1, 0), profile, paint, 16)
-        # Selang beruas dari kepala ke menara.
-        hose = bezier((s * 0.24, -0.72, 0.74), (s * 0.50, -0.34, 1.12), (s * 0.21, 0.30, 0.90), 10)
-        sweep("Hose core", hose, [0.085] * len(hose), [0.085] * len(hose), black)
-        for i in range(1, len(hose) - 1):
-            lathe(
-                "Hose rib",
-                hose[i],
-                tuple(Vector(hose[i + 1]) - Vector(hose[i - 1])),
-                [(-0.03, 0.05), (-0.013, 0.068), (0.013, 0.068), (0.03, 0.05)],
-                silver,
-                8,
-            )
-    box("Turret intake", (0, 0.20, 0.87), (0.30, 0.07, 0.13), silver, 0.02)
-    for x in (-0.08, 0, 0.08):
-        box("Intake slot", (x, 0.162, 0.87), (0.035, 0.012, 0.085), black, 0.003)
-    box("Rear bumper", (0, 1.34, 0.40), (0.84, 0.11, 0.20), silver, 0.035)
-    for x in (-0.29, 0.29):
-        box("Tail lamp", (x, 1.40, 0.41), (0.16, 0.014, 0.065), red, 0.004)
+            v = -0.172 - 0.058 * i
+            panel("Ear slot", ear(side, [(0.49, v), (0.77, v - 0.012), (0.77, v - 0.036), (0.49, v - 0.024)], 0.027), black, 0.004)
+        patch = [(0.46, -0.54), (0.66, -0.55), (0.60, -0.70), (0.52, -0.80), (0.46, -0.80)]
+        panel("Rivet seam", ear(side, inset(patch, 1.09), 0.026), black, 0.003)
+        panel("Rivet patch", ear(side, patch, 0.027), pale, 0.007)
+        for u, v in ((0.435, -0.13), (0.80, -0.165), (0.435, -0.37), (0.79, -0.385), (0.485, -0.57), (0.625, -0.575), (0.485, -0.77)):
+            lathe("Rivet", ear(side, [(u, v)], 0.026)[0], (side * 0.40, 0, 1), [(0, 0.014), (0.013, 0.012)], gunmetal, 6)
+        # Kisi samping di sudut depan telinga.
+        for i in range(4):
+            drop = -0.085 - 0.048 * i
+            a, b = ear(side, [(0.795, -0.61), (0.69, -0.785)], drop)
+            rail("Ear grille", a, b, 0.03, 0.02, black)
+
+    # Kepala perak; pelat biru di dahi dan kaca samping berbingkai merah muda.
+    head = [
+        (-1.04, 0.17, 0.46, 0.62, 0.74, 0.10),
+        (-0.84, 0.29, 0.44, 0.74, 0.91, 0.155),
+        (-0.50, 0.375, 0.44, 0.83, 1.06, 0.195),
+        (-0.12, 0.40, 0.46, 0.87, 1.17, 0.215),
+        (0.05, 0.37, 0.52, 0.86, 1.17, 0.205),
+    ]
+    loft("Cranium", head, silver, 0.02)
+
+    def crest(name, outline, paint, lift):
+        # Potong pada batas penampang supaya decal menempel di dua kemiringan.
+        for low, high in ((-1.04, -0.84), (-0.84, -0.50), (-0.50, -0.12)):
+            piece = clip(outline, low, high)
+            if len(piece) > 2:
+                decal(name, head, piece, paint, lift)
+
+    crest("Brow enamel", [(-0.15, -0.14), (0.15, -0.14), (0.125, -0.62), (0.085, -0.80), (-0.085, -0.80), (-0.125, -0.62)], blue, 0.004)
+    crest("Brow plate", [(-0.105, -0.18), (0.105, -0.18), (0.10, -0.36), (0.06, -0.39), (0.06, -0.47), (0.10, -0.51),
+                         (0.082, -0.72), (-0.082, -0.72), (-0.10, -0.51), (-0.06, -0.47), (-0.06, -0.39), (-0.10, -0.36)], pale, 0.013)
+    for y in (-0.225, -0.27, -0.315):
+        crest("Brow slot", [(-0.055, y), (0.055, y), (0.055, y - 0.022), (-0.055, y - 0.022)], black, 0.021)
+    crest("Caution bezel", [(-0.058, -0.565), (0.058, -0.565), (0, -0.675)], black, 0.021)
+    crest("Caution", [(-0.038, -0.576), (0.038, -0.576), (0, -0.652)], amber, 0.028)
+    for side in (-1, 1):
+        def glass(name, points, paint, lift):
+            panel(name, [slope(head, side, y, t, lift) for y, t in points], paint, 0.004)
+
+        # Tiap panel dibelah di y = -0.50 karena bidang kepala menekuk di sana.
+        for name, scale, paint, lift in (("Window trim", 1.0, pink, 0.005), ("Window", 0.80, blue, 0.012)):
+            rear = [(-0.16, 0.84), (-0.13, 0.30), (-0.22, 0.12), (-0.50, 0.16), (-0.50, 0.80)]
+            mid = 0.47
+            glass(name, [(-0.33 + (y + 0.33) * (scale if y > -0.49 else 1), mid + (t - mid) * scale) for y, t in rear], paint, lift)
+            glass(name, [(-0.50, mid + 0.33 * scale), (-0.50, mid - 0.31 * scale), (-0.50 - 0.12 * scale, 0.56)], paint, lift)
+        for i in range(2):
+            y = -0.27 - 0.07 * i
+            glass("Glass glint", [(y, 0.62), (y - 0.03, 0.62), (y - 0.09, 0.34), (y - 0.06, 0.34)], ice, 0.018)
+        # Mata jingga memanjang di pelipis, tepat di atas tepi pelat telinga.
+        lens = [(-0.825, 0.14), (-0.79, 0.42), (-0.60, 0.40), (-0.545, 0.10), (-0.64, 0.05)]
+        glass("Eye socket", lens, black, 0.004)
+        glass("Eye", inset(lens, 0.78), ember, 0.012)
+        box("Crest post", (side * 0.155, -0.015, 1.19), (0.10, 0.15, 0.10), silver, 0)
+        # Pipi berbuku yang mengapit pangkal belalai.
+        cheek = [(side * 0.25, -0.86, 0.66), (side * 0.325, -1.00, 0.63), (side * 0.335, -1.14, 0.56), (side * 0.27, -1.27, 0.46)]
+        sweep("Cheek", cheek, [0.13, 0.17, 0.155, 0.05], [0.15, 0.20, 0.17, 0.05], silver)
+        sweep("Cheek band", [(side * 0.33, -1.045, 0.612), (side * 0.337, -1.085, 0.59)], [0.182, 0.18], [0.21, 0.205], gunmetal)
+    box("Crest notch", (0, -0.0, 1.165), (0.21, 0.13, 0.045), black, 0)
+    crown = [(-0.15, -0.79), (0.15, -0.79), (0.115, -0.838), (-0.115, -0.838)]
+    decal("Bridge star", head, crown, blue, 0.006)
+    decal("Bridge star", head, [(-0.115, -0.845), (0.115, -0.845), (0.13, -0.93), (0, -1.02), (-0.13, -0.93)], blue, 0.006)
+
+    # Belalai tebal beruas yang turun dan rebah di atas cakram.
+    trunk = [(0, -0.94, 0.70), (0, -1.06, 0.685), (0, -1.20, 0.625), (0, -1.34, 0.545), (0, -1.47, 0.475), (0, -1.60, 0.445)]
+    widths = [0.27, 0.33, 0.30, 0.245, 0.185, 0.10]
+    heights = [0.22, 0.27, 0.25, 0.21, 0.16, 0.08]
+    sweep("Trunk", trunk, widths, heights, silver)
+    for t in (1.0, 1.65, 2.2, 2.75, 3.3, 3.85):
+        i = int(t)
+        a, b = Vector(trunk[i]), Vector(trunk[i + 1])
+        f = t - i
+        p, d = a.lerp(b, f), (b - a).normalized() * 0.018
+        w = widths[i] + (widths[i + 1] - widths[i]) * f
+        h = heights[i] + (heights[i + 1] - heights[i]) * f
+        sweep("Trunk seam", [p - d, p + d], [w * 1.035] * 2, [h * 1.05] * 2, gunmetal)
+    for s in (-1, 1):
+        lathe("Nostril", (s * 0.022, -1.595, 0.452), (0, -1, 0.1), [(0, 0.016), (0.012, 0.013)], black, 8)
+
+    # Cakram lonjong dengan garis merah di bibir depan dan paku di permukaannya.
+    def stadium(radius, back=-0.94):
+        return half_disc(radius, -1.33, 14) + [(radius, back), (-radius, back)]
+
+    plate("Disc base", stadium(0.375), 0.13, 0.20, black, 0.01)
+    plate("Disc rim", stadium(0.405), 0.20, 0.285, gunmetal, 0.016)
+    plate("Disc groove", stadium(0.375), 0.285, 0.305, black, 0)
+    plate("Disc deck", stadium(0.365), 0.305, 0.385, silver, 0.022)
+    arc = [(0.378 * cos(a), -1.33 + 0.378 * sin(a)) for a in (pi * 1.2 + i * pi * 0.6 / 10 for i in range(11))]
+    arc += [(x * 0.93, -1.33 + (y + 1.33) * 0.93) for x, y in reversed(arc)]
+    plate("Disc stripe", arc, 0.325, 0.362, pink, 0)
+    for i in range(9):
+        a = pi * 0.98 + i * pi * 1.04 / 8
+        p = Vector((0.27 * cos(a), -1.33 + 0.27 * sin(a), 0.388))
+        d = Vector((cos(a + i % 2 * 1.2), sin(a + i % 2 * 1.2), 0)) * 0.028
+        rail("Deck cleat", p - d, p + d, 0.018, 0.016, gunmetal)
+
+    # Gading rebah di kiri kanan cakram.
+    for side in (-1, 1):
+        rail("Tusk arm", (side * 0.26, -0.98, 0.27), (side * 0.64, -1.09, 0.28), 0.17, 0.10, gunmetal, 0.012)
+        cylinder("Tusk pin", (side * 0.665, -1.10, 0.18), 0.09, 0.05, black, vertices=14, bevel=0)
+    tusks(silver, pale, gunmetal, black, blue)
+
+    # Geladak tengah berusuk, inti daya, dan dua pasang selang ke kepala.
+    box("Spine deck", (0, 0.20, 0.70), (0.80, 0.46, 0.30), umber, 0.02)
+    for y in (0.075, 0.125, 0.175, 0.225, 0.275):
+        box("Spine rib", (0, y, 0.862), (0.40, 0.024, 0.03), black, 0)
+    lathe("Core bezel", (0, 0.175, 0.862), (0, 0, 1), [(0, 0.082), (0.03, 0.078)], bronze, 16)
+    lathe("Core", (0, 0.175, 0.875), (0, 0, 1), [(0, 0.05), (0.024, 0.045)], ice, 14)
+    for side in (-1, 1):
+        for x in (0.285, 0.36):
+            hose = [(side * x, 0.0, 0.865), (side * x, 0.16, 0.90), (side * x, 0.33, 0.885)]
+            sweep("Hose core", hose, [0.05] * 3, [0.05] * 3, black)
+            for i in range(7):
+                y = 0.03 + i * 0.044
+                lathe("Hose bead", (side * x, y, 0.872 + 0.028 * sin(pi * (y / 0.33))), (0, 1, 0),
+                      [(-0.017, 0.026), (-0.006, 0.038), (0.006, 0.038), (0.017, 0.026)], silver, 8)
+
+    # Fender belakang perunggu, pelat biru berbaut, dan paket kisi di atasnya.
+    fender = [(0.42, -0.03), (0.76, -0.03), (0.85, 0.03), (0.885, 0.14), (0.885, 0.62), (0.84, 0.96), (0.42, 0.96)]
+    for side in (-1, 1):
+        def flat(points):
+            return [(side * u, v) for u, v in points]
+
+        plate("Rear fender", flat(fender), 0.49, 0.73, bronze, 0.035)
+        plate("Fender sill", flat(inset(fender, 0.97)), 0.43, 0.50, umber, 0.01)
+        bracket = [(0.49, 0.05), (0.70, 0.01), (0.82, 0.07), (0.862, 0.17), (0.862, 0.44), (0.775, 0.44), (0.765, 0.27), (0.70, 0.23), (0.49, 0.23)]
+        plate("Blue bracket", flat(bracket), 0.72, 0.757, blue, 0.008)
+        for i in range(4):
+            box("Bracket slot", (side * 0.818, 0.24 + 0.05 * i, 0.758), (0.05, 0.016, 0.006), black, 0)
+        lathe("Bracket bolt", (side * 0.605, 0.135, 0.755), (0, 0, 1), [(0, 0.05), (0.016, 0.046)], silver, 14)
+        lathe("Bolt socket", (side * 0.605, 0.135, 0.77), (0, 0, 1), [(0, 0.026), (0.005, 0.025)], black, 6)
+        box("Louvre pack", (side * 0.655, 0.615, 0.79), (0.225, 0.68, 0.15), umber, 0.014)
+        for i in range(6):
+            box("Louvre", (side * 0.655, 0.425 + 0.09 * i, 0.868), (0.165, 0.064, 0.05), bronze, 0)
+        box("Louvre mouth", (side * 0.655, 0.32, 0.867), (0.15, 0.06, 0.006), black, 0)
+        for i in range(3):
+            box("Tail louvre", (side * 0.832, 0.80 + 0.055 * i, 0.735), (0.055, 0.022, 0.012), black, 0)
+
+    # Menara buritan: punuk perunggu, pelat depan berbaut, dua pendorong, dan mahkota ekor.
+    turret = [
+        (0.30, 0.17, 0.72, 0.84, 0.92, 0.09),
+        (0.46, 0.27, 0.70, 0.98, 1.13, 0.14),
+        (0.74, 0.31, 0.68, 1.06, 1.33, 0.165),
+        (1.04, 0.31, 0.64, 1.04, 1.39, 0.165),
+        (1.25, 0.28, 0.60, 0.98, 1.33, 0.15),
+    ]
+    loft("Turret", turret, bronze, 0.026)
+    box("Turret bed", (0, 0.78, 0.70), (0.82, 0.96, 0.22), umber, 0.03)
+    for name, scale, paint, lift in (("Dorsal trim", 1, pink, 0.004), ("Dorsal plate", 0.84, pale, 0.011)):
+        for low, high in ((0.46, 0.74), (0.74, 1.04), (1.04, 1.25)):
+            outline = [(0, 0.64), (0.10, 0.75), (0.14, 0.92), (0.14, 1.22), (-0.14, 1.22), (-0.14, 0.92), (-0.10, 0.75)]
+            piece = clip([(x * scale, 0.95 + (y - 0.95) * (scale if y < 1.2 else 0.96)) for x, y in outline], low, high)
+            decal(name, turret, piece, paint, lift)
+    for i, w in enumerate((0.075, 0.066, 0.057, 0.048)):
+        y = 1.02 - i * 0.05
+        decal("Dorsal slot", turret, [(-w, y), (w, y), (w, y - 0.02), (-w, y - 0.02)], black, 0.019)
+    for side in (-1, 1):
+        fork = [(side * 0.05, 0.315, 0.90), (side * 0.27, 0.315, 0.885), (side * 0.29, 0.47, 0.96), (side * 0.20, 0.45, 0.965)]
+        panel("Fork trim", [(x, y, z - 0.012) for x, y, z in ((fork[0][0], 0.302, 0.885), (side * 0.285, 0.302, 0.872), (side * 0.305, 0.485, 0.955), fork[3])], pink, 0.012)
+        panel("Fork plate", fork, pale, 0.014)
+        lathe("Fork bolt", (side * 0.225, 0.375, 0.93), (0, -0.4, 1), [(0, 0.024), (0.014, 0.021)], gunmetal, 8)
+        rail("Turret strake", (side * 0.335, 0.42, 0.90), (side * 0.335, 1.26, 1.02), 0.035, 0.05, umber, 0)
+        jet = (side * 0.435, 1.16, 0.93)
+        lathe("Booster", jet, (0, -1, -0.06), [(0, 0.085), (0.03, 0.105), (0.16, 0.112), (0.38, 0.085), (0.80, 0.006)], silver, 14)
+        lathe("Booster mouth", jet, (0, 1, 0.06), [(-0.01, 0.075), (0.012, 0.07)], black, 14)
+        for i in range(2):
+            rail("Booster line", (side * (0.50 - 0.05 * i), 1.06, 1.01 + 0.025 * i), (side * (0.475 - 0.035 * i), 0.80, 0.975 + 0.015 * i), 0.014, 0.014, gunmetal)
+        fin("Turret vent", [(0.62, 0.86), (0.70, 0.99), (1.10, 0.98), (1.16, 0.86)], side * 0.312, 0.03, black, bevel=0)
+        for i in range(4):
+            box("Turret slat", (side * 0.329, 0.74 + 0.10 * i, 0.92), (0.014, 0.045, 0.10), silver, 0)
+        box("Tail lamp", (side * 0.27, 1.275, 0.55), (0.17, 0.02, 0.055), ember, 0)
+    box("Rear bumper", (0, 1.17, 0.42), (0.84, 0.20, 0.22), gunmetal, 0.03)
+    for x, length in ((-0.19, 0.17), (0, 0.21), (0.19, 0.17)):
+        panel("Tail crown", [(x - 0.095, 1.20, 1.0), (x + 0.095, 1.20, 1.0), (x, 1.24 + length, 1.10)], gunmetal, 0.07)
 
     finish_painted_model()
+
+
+def clip(outline, low, high):
+    """Potong poligon (x, y) cembung-atau-lekuk pada low <= y <= high (Sutherland-Hodgman)."""
+    for limit, keep in ((low, lambda y: y >= low), (high, lambda y: y <= high)):
+        result = []
+        for a, b in zip(outline, outline[1:] + outline[:1]):
+            if keep(a[1]):
+                result.append(a)
+            if keep(a[1]) != keep(b[1]):
+                f = (limit - a[1]) / (b[1] - a[1])
+                result.append((a[0] + (b[0] - a[0]) * f, limit))
+        outline = result
+        if not outline:
+            break
+    return outline
 
 
 VIEWS = (
@@ -734,6 +582,9 @@ if __name__ == "__main__":
     source = str(ROOT / "blender" / "mammoth.blend")
     bpy.ops.wm.open_mainfile(filepath=source)
     studio()
+    # Tampilan standar mempertahankan warna cat; AgX memucatkannya.
+    view = bpy.context.scene.view_settings
+    view.look, view.view_transform, view.exposure = "None", "Standard", -0.4
     bpy.ops.wm.save_as_mainfile(filepath=source, compress=True)
     if "--preview" in args:
         folder = Path(args[args.index("--preview") + 1])

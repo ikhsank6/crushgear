@@ -8,6 +8,7 @@ import onyx from './assets/pilots/onyx.webp';
 import rei from './assets/pilots/rei.webp';
 import whitetiger from './assets/pilots/whitetiger.webp';
 import mammoth from './assets/pilots/mammoth.webp';
+import scorpion from './assets/pilots/scorpion.webp';
 
 // Profil pilot anime pemilik setiap gear: potret transparan, dialog cut-in, dan setelan suara teriakan.
 export const pilots = {
@@ -80,5 +81,12 @@ export const pilots = {
     callout: 'Gading Gempa!',
     portrait: mammoth,
     voice: { pitch: 0.84, rate: 1.08, female: false },
+  },
+  scorpion: {
+    name: 'Laras',
+    line: 'Tak ada jalan lari. Sengat Racun!',
+    callout: 'Sengat Racun!',
+    portrait: scorpion,
+    voice: { pitch: 1.22, rate: 1.1, female: true },
   },
 };

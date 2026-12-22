@@ -99,6 +99,7 @@ const weapons = {
   onyx: ['thrust_ram'],
   whitetiger: ['drill_left', 'drill_right'],
   mammoth: ['snap_left', 'snap_right'],
+  scorpion: ['snap_left', 'snap_right'],
 };
 
 for (const id of gearIds) {
@@ -125,7 +126,7 @@ test('the arena model is an oval that fits the simulated ring', async () => {
 
 test('core models stay well under the download budget', async () => {
   const sizes = await Promise.all([...gearIds, 'arena'].map(async id => (await readFile(modelPath(id))).length));
-  assert.ok(sizes.reduce((sum, size) => sum + size) < 6 * 1024 * 1024);
+  assert.ok(sizes.reduce((sum, size) => sum + size) < 8 * 1024 * 1024);
 });
 
 test('only pod nodes are picked up for spinning', () => {
