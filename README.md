@@ -31,13 +31,17 @@ Mode offline siap setelah indikator **Siap dimainkan offline** muncul. Riwayat d
 
 ## Duel LAN dua pemain
 
-Jalankan `npm run lan` di satu komputer, lalu buka alamat jaringan yang muncul (port 4180) di kedua perangkat yang satu Wi-Fi atau LAN. Tekan **LAN**, isi nama pemain, lalu:
+Buka alamat game yang sama di dua perangkat yang satu Wi-Fi, misalnya versi GitHub Pages. Tekan **LAN**, isi nama pemain, lalu:
 
 1. Pemain pertama menekan **Buat ruang** dan memberikan PIN 6 digit ke temannya.
 2. Pemain kedua memasukkan PIN itu dan menekan **Gabung**.
 3. Keduanya menekan **Siap bertarung**.
 
-Duel memakai mode Komando. Pemain bergantian menyerang lebih dulu, jeda berlaku untuk kedua layar, dan ruang ditutup kalau salah satu pemain keluar. Mode ini butuh server dari `npm run lan` (atau `npm run dev` / `npm run preview`), jadi tidak jalan di situs statis seperti GitHub Pages.
+Duel memakai mode Komando. Pemain bergantian menyerang lebih dulu, jeda berlaku untuk kedua layar, dan ruang ditutup kalau salah satu pemain keluar.
+
+Di situs statis, browser pemain pertama menjadi tuan rumah duel, jadi biarkan game-nya tetap terbuka. Kedua perangkat dipertemukan lewat server publik [PeerJS](https://peerjs.com) dan STUN Google, yang bisa melihat alamat IP pemain dan tidak menjamin selalu aktif. Setelah itu data duel lewat langsung antarperangkat (WebRTC). Internet dibutuhkan saat menyambung, dan Wi-Fi yang memisahkan antarperangkat (sering di kafe, hotel, atau jaringan tamu) bisa menggagalkan sambungan.
+
+Tanpa internet, jalankan `npm run lan` di satu komputer, lalu buka alamat jaringan yang muncul (port 4180) di kedua perangkat. Game otomatis memakai server di komputer itu.
 
 ## Arena hanggar
 

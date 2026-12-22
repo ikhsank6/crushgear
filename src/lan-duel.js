@@ -1,5 +1,5 @@
-import { CommandDuel, COST } from '../src/command-duel.js';
-import { matchResult } from '../src/rules.js';
+import { CommandDuel, COST } from './command-duel.js';
+import { matchResult } from './rules.js';
 
 const sides = ['player', 'rival'];
 const reverse = side => side === 'player' ? 'rival' : side === 'rival' ? 'player' : side;

@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { WebSocket } from 'ws';
-import { LanDuel } from '../server/lan-duel.js';
+import { LanDuel } from '../src/lan-duel.js';
 import { attachLan } from '../server/lan-server.js';
 import { lanPath, playerName, validPin } from '../src/lan.js';
 

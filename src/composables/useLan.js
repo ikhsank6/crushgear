@@ -1,5 +1,7 @@
 import { reactive } from 'vue';
 import { enterLandscape } from '../fullscreen.js';
+import { p2pSocket } from '../lan-p2p.js';
+import { openLanSocket } from '../lan-socket.js';
 import { lanPath, playerName, validPin } from '../lan.js';
 
 export function useLan(onStart, onFrame, onDisconnect, onSelect) {
@@ -38,18 +40,21 @@ export function useLan(onStart, onFrame, onDisconnect, onSelect) {
     state.open = state.connecting = true;
     const url = new URL(lanPath, location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = socket = new WebSocket(url);
-    const unavailable = 'Koneksi LAN terputus. Buka alamat yang sama dari komputer yang menjalankan npm run lan.';
+    const page = location.host + location.pathname;
+    const ws = socket = openLanSocket(url, () => p2pSocket({ pin, page }));
+    const unavailable = () => ws.p2p
+      ? 'Koneksi ke lawan terputus. Pastikan kedua perangkat punya internet dan satu Wi-Fi.'
+      : 'Koneksi LAN terputus. Buka alamat yang sama dari komputer yang menjalankan npm run lan.';
     lastMessage = Date.now();
     timeout = setInterval(() => {
-      if (Date.now() - lastMessage > 12000) {
-        disconnected(unavailable);
-      }
+      // Tuan rumah P2P yang sudah punya ruang tidak bisa terputus dari dirinya sendiri.
+      if (ws.local && state.pin) return;
+      if (Date.now() - lastMessage > 12000) disconnected(unavailable());
     }, 1000);
     ws.onopen = () => {
       if (socket === ws) send({ type: pin ? 'join' : 'create', name, gear, pin });
     };
-    ws.onclose = () => { if (socket === ws) disconnected(unavailable); };
+    ws.onclose = () => { if (socket === ws) disconnected(unavailable()); };
     ws.onmessage = event => {
       if (socket !== ws) return;
       const msg = JSON.parse(event.data);

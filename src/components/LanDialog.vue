@@ -25,7 +25,7 @@ function submit() {
       <button class="icon-button" type="button" aria-label="Tutup dan keluar" @click="lan.leave">×</button>
     </div>
     <template v-if="!room.pin">
-      <p class="muted">Duel Komando untuk dua pemain di Wi-Fi atau LAN yang sama. Buka alamat game yang sama di kedua perangkat.</p>
+      <p class="muted">Duel Komando untuk dua pemain di Wi-Fi atau LAN yang sama. Buka alamat game yang sama di kedua perangkat. Tanpa server lokal, keduanya butuh internet saat menyambung.</p>
       <form class="setup" @input="room.error = ''" @submit.prevent="submit">
         <label for="lan-name">Nama pemain</label>
         <input id="lan-name" v-model="room.name" maxlength="16" required autocomplete="nickname" placeholder="Nama kamu" autofocus :disabled="room.connecting">
@@ -51,6 +51,7 @@ function submit() {
         <template v-if="room.hosts.length">
           Minta teman membuka alamat ini, pilih LAN, lalu masukkan PIN.
           <b v-for="host in room.hosts" :key="host">{{ host }}</b>
+          Biarkan game tetap terbuka sampai teman masuk.
         </template>
         <template v-else>Untuk bermain dari perangkat lain, jalankan <code>npm run lan</code> di komputer dan buka alamat jaringan yang muncul.</template>
       </div>
