@@ -731,7 +731,8 @@ export class Graphics {
     }
     if (this.mode === 'garage') {
       this.spin(dt * GARAGE_SPIN_RATE);
-      this.previewLamp.intensity = 0;
+      // Lampu baru ada setelah load(), padahal garasi bisa tampil lebih dulu.
+      if (this.previewLamp) this.previewLamp.intensity = 0;
       this.stageFx.pose(dt, this.reducedMotion, this.showcase);
       if (this.previewTime !== null) {
         this.renderPreview(dt);
